@@ -14,6 +14,7 @@ const clientTabs = {
   handoff: "Handoff & Docs",
   handoff_docs: "Handoff & Docs",
   payments: "Payments",
+  agreements: "Agreements",
   profile: "Profile",
 };
 
@@ -33,6 +34,7 @@ const adminTabs = {
   handoff_docs: "Projects",
   messages: "Messages",
   payments: "Payments",
+  agreements: "Agreements",
 };
 
 export function notificationKind(note = {}) {

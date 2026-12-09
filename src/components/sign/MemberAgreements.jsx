@@ -1,0 +1,46 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Download, FileSignature } from "lucide-react";
+import { STATUS, fmtDate, signCall } from "./signApi.js";
+
+const cx = (...v) => v.filter(Boolean).join(" ");
+
+/** "My agreements" for a signed-in client: only their own, with a button that opens the signing page or the signed PDF. */
+export default function MemberAgreements() {
+  const [items, setItems] = useState(null);
+  const [error, setError] = useState("");
+  useEffect(() => { signCall("me", "list").then((r) => (r.ok ? setItems(r.items) : setError(r.error))); }, []);
+
+  const open = async (id) => {
+    const r = await signCall("me", "link", { id });
+    if (r.ok && r.link) window.location.href = r.link; else setError(r.error || r.message || "This agreement is not available.");
+  };
+  const download = async (id, kind) => {
+    const r = await signCall("me", "download", { id, kind });
+    if (r.ok) window.open(r.url, "_blank", "noopener"); else setError(r.error);
+  };
+
+  return (
+    <>
+      <div className="d-page-head"><h2>Agreements</h2><p>Agreements Milink has sent you to review and sign.</p></div>
+      {error && <div className="d-notice is-stop" role="alert">{error}</div>}
+      <section className="d-panel" aria-label="Your agreements">
+        {items === null ? <div className="d-panel-body"><p>Loading…</p></div> : items.length ? (
+          <ul className="d-list">{items.map((a) => {
+            const [label, tone] = STATUS[a.status] || [a.status, "is-plain"];
+            return (
+              <li key={a.id} className="d-queue-row">
+                <span className="d-row-icon is-brand"><FileSignature size={18} /></span>
+                <span className="d-row-main"><b>{a.title}</b><small>{a.reference} · sent {fmtDate(a.sent_at)}</small></span>
+                <span className={cx("d-pill", tone)}>{a.status === "awaiting_milink" ? "Signed by you, waiting for Milink" : label}</span>
+                {["sent", "viewed"].includes(a.status) && <button type="button" className="d-btn is-sm is-primary" onClick={() => open(a.id)}>Review and sign</button>}
+                {a.status === "completed" && <><button type="button" className="d-btn is-sm" onClick={() => download(a.id, "final")}><Download size={14} /> Signed PDF</button><button type="button" className="d-btn is-sm" onClick={() => download(a.id, "certificate")}>Certificate</button></>}
+              </li>
+            );
+          })}</ul>
+        ) : <div className="d-empty"><FileSignature size={28} aria-hidden="true" /><p>No agreements yet. When Milink sends you one, it appears here and in your email.</p></div>}
+      </section>
+    </>
+  );
+}

@@ -1,0 +1,183 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { MemoryStore } from "../../src/lib/sign/store-memory.js";
+import { createWorkflow } from "../../src/lib/sign/workflow.js";
+import { sha256Hex } from "../../src/lib/sign/tokens.js";
+
+process.env.SIGN_TOKEN_PEPPER = "test-pepper";
+// 1x1 transparent PNG padded past the 100-byte minimum with a text chunk
+const PNG = "data:image/png;base64," + Buffer.concat([Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000000" + "1f15c4890000000d49444154789c6360000002000001e221bc330000000049454e44ae426082", "hex"), Buffer.alloc(120, 1)]).toString("base64");
+
+const CLIENT = { client_legal_name: "Jane Doe", client_email: "jane@example.com", client_company: "Doe Bakery Inc.", project_name: "Doe Bakery Website", package: "professional", development_price: "699.00", features: "Contact form\nGoogle Maps", hosting_mode: "milink_hosting_domain", hosting_price: "100", payment_methods: ["etransfer"] };
+const PARTNER = { partner_legal_name: "Sam Partner", partner_company: "Kinsamora Digital", partner_email: "sam@example.com", effective_date: "2026-12-09", payment_method: "etransfer" };
+
+function setup() {
+  const store = new MemoryStore();
+  store.profiles.push({ id: "admin-1", email: "info@milink.ca", role: "admin" });
+  const sent = [];
+  let clock = new Date("2026-12-10T15:00:00Z");
+  const mailer = { fail: false, async send(m) { if (mailer.fail) throw new Error("smtp down"); sent.push(m); } };
+  const wf = createWorkflow({ store, mailer, appUrl: "https://milink.ca", now: () => clock });
+  return { store, sent, mailer, wf, tick: (ms) => (clock = new Date(clock.getTime() + ms)) };
+}
+const tokenFrom = (sent) => /\/sign\/([\w-]+)/.exec(sent.filter((m) => /Signature Required/.test(m.subject)).pop().text)[1];
+const codeFrom = (sent) => /code is (\d{6})/.exec(sent.filter((m) => /verification code/.test(m.subject)).pop().text)[1];
+
+async function toSigned(ctx, inputs = CLIENT, kind = "client_website") {
+  const { wf, sent } = ctx;
+  const d = await wf.createDraft({ kind, inputs, actor: { label: "Admin" } });
+  assert.ok(d.ok, d.message);
+  const s = await wf.send(d.agreement.id, { label: "Admin" });
+  assert.ok(s.ok, s.message);
+  const raw = tokenFrom(sent);
+  assert.ok((await wf.requestOtp(raw)).ok);
+  const v = await wf.verifyOtp(raw, codeFrom(sent));
+  assert.ok(v.ok);
+  return { id: d.agreement.id, raw, session: v.session };
+}
+
+test("full flow: client signs, Milink countersigns, final PDF + certificate + emails", async () => {
+  const ctx = setup();
+  const { wf, sent, store } = ctx;
+  const { id, raw, session } = await toSigned(ctx);
+  const doc = await wf.getDocument(raw, session);
+  assert.ok(doc.ok && doc.pdf.length > 5000);
+  const r = await wf.signAsRecipient(raw, session, { typedName: "Jane Doe", signature: { method: "draw", dataUrl: PNG }, consent: true, ip: "1.2.3.4", userAgent: "test" });
+  assert.ok(r.ok, r.message);
+  assert.equal((await store.get("sign_agreements", id)).status, "awaiting_milink");
+  assert.ok(sent.some((m) => m.to === "jane@example.com" && /You signed/.test(m.subject)));
+  assert.ok(sent.some((m) => m.to === "info@milink.ca" && /Milink signature required/.test(m.subject)));
+  const c = await wf.countersign(id, { actor: { id: "admin-1", label: "Admin" }, signature: { method: "type" }, name: "Milink Digital Agency" });
+  assert.ok(c.ok, c.message);
+  const a = await store.get("sign_agreements", id);
+  assert.equal(a.status, "completed");
+  const final = await store.getFile(a.final_pdf_path);
+  assert.equal(sha256Hex(Buffer.from(final)), a.final_sha256);
+  const done = sent.filter((m) => /Completed/.test(m.subject));
+  assert.equal(done.length, 2);
+  assert.ok(done.every((m) => m.attachments.length === 2));
+  assert.equal((await wf.verifyPdf(final)).match, true);
+  const tampered = Buffer.from(final); tampered[tampered.length - 20] ^= 0xff;
+  assert.equal((await wf.verifyPdf(tampered)).match, false);
+  const events = await store.listEvents(id);
+  assert.ok(events.length >= 8);
+  assert.equal(new Set(events.map((e) => e.seq)).size, events.length);
+});
+
+test("partner agreement works end to end", async () => {
+  const ctx = setup();
+  const { id, raw, session } = await toSigned(ctx, PARTNER, "partner_sales");
+  const { wf } = ctx;
+  assert.ok((await wf.signAsRecipient(raw, session, { typedName: "Sam Partner", consent: true })).ok);
+  assert.ok((await wf.countersign(id, { actor: { id: "admin-1" }, name: "Milink Digital Agency" })).ok);
+  assert.equal((await wf.dashboard()).completed, 1);
+});
+
+test("signing needs OTP session, consent and a name; double signing is blocked", async () => {
+  const ctx = setup();
+  const { wf } = ctx;
+  const { raw, session } = await toSigned(ctx);
+  assert.equal((await wf.signAsRecipient(raw, "forged-session", { typedName: "Jane Doe", consent: true })).code, "unverified");
+  assert.equal((await wf.signAsRecipient(raw, session, { typedName: "Jane Doe", consent: false })).code, "consent");
+  assert.equal((await wf.signAsRecipient(raw, session, { typedName: "J", consent: true })).code, "name");
+  assert.equal((await wf.signAsRecipient(raw, session, { typedName: "Jane Doe", signature: { method: "draw", dataUrl: "data:image/png;base64,AAAA" }, consent: true })).code, "signature");
+  const results = await Promise.all([1, 2, 3].map(() => wf.signAsRecipient(raw, session, { typedName: "Jane Doe", consent: true })));
+  assert.equal(results.filter((x) => x.ok).length, 1);
+});
+
+test("OTP: wrong codes lock out, old codes expire, links expire and can be revoked", async () => {
+  const ctx = setup();
+  const { wf, sent, tick, store } = ctx;
+  const d = await wf.createDraft({ kind: "client_website", inputs: CLIENT });
+  await wf.send(d.agreement.id);
+  const raw = tokenFrom(sent);
+  await wf.requestOtp(raw);
+  const good = codeFrom(sent);
+  const bad = good === "000000" ? "111111" : "000000";
+  for (let i = 0; i < 5; i++) assert.equal((await wf.verifyOtp(raw, bad)).code, "bad_code");
+  assert.equal((await wf.verifyOtp(raw, good)).code, "locked");
+  tick(11 * 60000);
+  assert.equal((await wf.verifyOtp(raw, good)).code, "no_code");
+  assert.equal((await wf.resolveToken("x".repeat(43))).code, "invalid_link");
+  // resend revokes the old link
+  await wf.resend(d.agreement.id);
+  assert.equal((await wf.resolveToken(raw)).code, "invalid_link");
+  // after the expiry date the sweep expires it
+  tick(15 * 86400000);
+  const sw = await wf.sweep();
+  assert.equal(sw.expired, 1);
+  assert.equal((await store.get("sign_agreements", d.agreement.id)).status, "expired");
+});
+
+test("sent agreements are frozen; cancel blocks the link; decline notifies", async () => {
+  const ctx = setup();
+  const { wf, sent, store } = ctx;
+  const d = await wf.createDraft({ kind: "client_website", inputs: CLIENT });
+  assert.ok((await wf.updateDraft(d.agreement.id, { inputs: { ...CLIENT, development_price: "799.00" } })).ok);
+  await wf.send(d.agreement.id);
+  assert.equal((await wf.updateDraft(d.agreement.id, { inputs: CLIENT })).code, "frozen");
+  const raw = tokenFrom(sent);
+  await wf.requestOtp(raw);
+  const { session } = await wf.verifyOtp(raw, codeFrom(sent));
+  assert.ok((await wf.decline(raw, session, "Too expensive")).ok);
+  assert.ok(sent.some((m) => /declined/i.test(m.subject)));
+  const d2 = await wf.createDraft({ kind: "client_website", inputs: CLIENT });
+  await wf.send(d2.agreement.id);
+  const raw2 = tokenFrom(sent);
+  await wf.cancel(d2.agreement.id, { label: "Admin" });
+  assert.equal((await wf.resolveToken(raw2)).code, "invalid_link");
+  assert.equal((await store.get("sign_agreements", d2.agreement.id)).status, "cancelled");
+});
+
+test("portal member gets a notification; non-member gets email only", async () => {
+  const ctx = setup();
+  ctx.store.profiles.push({ id: "member-1", email: "jane@example.com", role: "client" });
+  const d = await ctx.wf.createDraft({ kind: "client_website", inputs: CLIENT });
+  const s = await ctx.wf.send(d.agreement.id);
+  assert.equal(s.portalMember, true);
+  assert.ok(ctx.store.notifications.some((n) => n.user_id === "member-1"));
+  assert.equal((await ctx.wf.listForMember("member-1", "jane@example.com")).length, 1);
+  assert.equal((await ctx.wf.listForMember("other", "other@example.com")).length, 0);
+  const d2 = await ctx.wf.createDraft({ kind: "client_website", inputs: { ...CLIENT, client_email: "nobody@example.com" } });
+  assert.equal((await ctx.wf.send(d2.agreement.id)).portalMember, false);
+});
+
+test("failed emails are logged and retried; a repeated send never duplicates", async () => {
+  const ctx = setup();
+  const { wf, mailer, sent, store } = ctx;
+  mailer.fail = true;
+  const d = await wf.createDraft({ kind: "client_website", inputs: CLIENT });
+  assert.ok((await wf.send(d.agreement.id)).ok);
+  assert.equal((await store.list("sign_email_log", { status: "failed" })).length, 1);
+  mailer.fail = false;
+  assert.equal((await wf.send(d.agreement.id)).code, "invalid_state");
+  assert.equal(sent.length, 0);
+});
+
+test("uploaded PDF flow", async () => {
+  const ctx = setup();
+  const { wf, sent, store } = ctx;
+  const { renderAgreementPdf } = await import("../../src/lib/sign/pdf.js");
+  const pdf = await renderAgreementPdf({ content: { title: "Custom Doc", kind: "x", sections: [{ title: "One", blocks: [{ t: "p", text: "Hello" }] }] }, reference: "X", parties: { recipient: { name: "A", email: "a@b.co", heading: "Client" }, milink: { name: "", email: "i@m.ca" } }, createdAt: "2026-01-01T00:00:00Z", docHash: "h" });
+  const up = await wf.createFromUpload({ title: "Custom Doc", category: "client", pdfBytes: pdf, recipient: { name: "Ann", email: "ann@example.com" } });
+  assert.ok(up.ok, up.message);
+  assert.equal((await wf.createFromUpload({ title: "x", pdfBytes: Buffer.from("not a pdf"), recipient: { name: "A", email: "a@b.co" } })).code, "invalid");
+  await wf.send(up.agreement.id);
+  const raw = tokenFrom(sent);
+  await wf.requestOtp(raw);
+  const { session } = await wf.verifyOtp(raw, codeFrom(sent));
+  await wf.signAsRecipient(raw, session, { typedName: "Ann Example", consent: true });
+  const c = await wf.countersign(up.agreement.id, { actor: { id: "admin-1" } });
+  assert.ok(c.ok, c.message);
+  const a = await store.get("sign_agreements", up.agreement.id);
+  assert.ok((await store.getFile(a.final_pdf_path)).length > pdf.length);
+});
+
+test("the 30% tier is optional per agreement", async () => {
+  const ctx = setup();
+  const off = await ctx.wf.createDraft({ kind: "partner_sales", inputs: PARTNER });
+  const on = await ctx.wf.createDraft({ kind: "partner_sales", inputs: { ...PARTNER, top_tier: "yes" } });
+  const txt = (a) => JSON.stringify(a.agreement.content);
+  assert.ok(!txt(off).includes("30%"));
+  assert.ok(txt(on).includes("30%"));
+});

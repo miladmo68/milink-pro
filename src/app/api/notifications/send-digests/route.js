@@ -53,7 +53,11 @@ async function processDigests(request) {
   let reminders = { sent: 0, skipped: 0, failed: 0 };
   try { reminders = await sendReminders({ supabase, adminEmails: (process.env.TO_EMAIL || ADMIN_EMAILS.join(",")).split(",").map((email) => email.trim()).filter(Boolean), now }); }
   catch (reminderError) { console.error("Reminders failed", reminderError); }
-  return NextResponse.json({ ok: true, ...result, reminders });
+  // Milink Sign upkeep: expire old signing links, send due reminders, retry failed emails.
+  let sign = { expired: 0, reminded: 0, retried: 0 };
+  try { sign = await (await import("../../../../lib/sign/server.js")).getSignWorkflow().sweep(); }
+  catch (signError) { console.error("Milink Sign sweep failed", signError); }
+  return NextResponse.json({ ok: true, ...result, reminders, sign });
 }
 
 // Vercel Cron invokes GET; POST is available for a trusted scheduler or manual job.
