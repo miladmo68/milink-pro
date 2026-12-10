@@ -9,8 +9,8 @@ export const SIGN_DEFAULTS = {
   currency: "CAD",
   initial_percent: 50,
   hosting_default_cents: 10000,
-  link_expiry_days: 14,
-  reminder_days: [3, 7],
+  link_expiry_days: 7,
+  reminder_days: [3, 6],
   otp_minutes: 10,
   session_hours: 2,
   timezone: "America/Toronto",
@@ -34,7 +34,7 @@ export function validateSettings(input) {
   }
   if ("link_expiry_days" in out) {
     const n = Math.round(Number(out.link_expiry_days));
-    if (!Number.isFinite(n) || n < 1 || n > 90) errors.push("Link expiry must be between 1 and 90 days.");
+    if (!Number.isFinite(n) || n < 1 || n > 7) errors.push("Signing links stay valid for at most 7 days.");
     out.link_expiry_days = n;
   }
   if ("hosting_default_cents" in out) {

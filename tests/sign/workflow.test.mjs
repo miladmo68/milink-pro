@@ -195,3 +195,16 @@ test("20% is the default ceiling and 25% is a separate optional tick", async () 
   const both = await ctx.wf.createDraft({ kind: "partner_sales", inputs: { ...PARTNER, tier_25: "yes", top_tier: "yes" } });
   assert.ok(txt(both).includes("25%") && txt(both).includes("30%"));
 });
+
+test("signing links work for 7 days and stop working after that", async () => {
+  const { wf, sent, tick, store } = setup();
+  const d = await wf.createDraft({ kind: "client_website", inputs: CLIENT });
+  await wf.send(d.agreement.id);
+  const raw = tokenFrom(sent);
+  tick(6 * 86400000 + 23 * 3600000);
+  assert.ok((await wf.resolveToken(raw)).ok, "still valid just before day 7");
+  tick(2 * 3600000);
+  assert.equal((await wf.resolveToken(raw)).code, "expired");
+  assert.equal((await wf.sweep()).expired, 1);
+  assert.equal((await store.get("sign_agreements", d.agreement.id)).status, "expired");
+});
