@@ -37,6 +37,8 @@ export default function SignClient({ token }) {
   const [codeSent, setCodeSent] = useState(false);
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
+  const [first, setFirst] = useState("");
+  const [last, setLast] = useState("");
   const [sig, setSig] = useState(null);
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -73,7 +75,7 @@ export default function SignClient({ token }) {
 
   const loadDoc = useCallback(async () => {
     const r = await api(token, "document");
-    if (r.ok) { setDoc(r); setName(r.signerName || ""); setStep(r.alreadySigned ? "done" : "read"); if (r.alreadySigned) setOutcome("signed"); }
+    if (r.ok) { setDoc(r); const parts = String(r.signerName || "").trim().split(/\s+/).filter(Boolean); setFirst(parts[0] || ""); setLast(parts.slice(1).join(" ")); setName(parts.join(" ")); setStep(r.alreadySigned ? "done" : "read"); if (r.alreadySigned) setOutcome("signed"); }
     else if (r.code === "unverified") setStep("verify");
     else setError(r.message || "This link is not available.");
   }, [token]);
@@ -167,12 +169,15 @@ export default function SignClient({ token }) {
             {step === "name" && (
               <div className="ms-card">
                 <h2>Step 3: Your full legal name</h2>
-                <p>Type your first and last name, the way you want it to appear on the signed agreement.</p>
-                <label className="ms-field"><span>Full legal name</span><input className="ms-input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" maxLength={120} /></label>
-                {name.trim().length > 0 && name.trim().split(/\s+/).filter((w) => /\p{L}/u.test(w)).length < 2 && <p className="ms-hint">Please add your last name too.</p>}
+                <p>Check your first and last name and correct them if needed. This is the name that appears on the signed agreement.</p>
+                <div className="ms-name-grid">
+                  <label className="ms-field"><span>First name(s)</span><input className="ms-input" value={first} onChange={(e) => { setFirst(e.target.value); setName(`${e.target.value} ${last}`.trim().replace(/\s+/g, " ")); }} autoComplete="given-name" maxLength={60} /></label>
+                  <label className="ms-field"><span>Last name</span><input className="ms-input" value={last} onChange={(e) => { setLast(e.target.value); setName(`${first} ${e.target.value}`.trim().replace(/\s+/g, " ")); }} autoComplete="family-name" maxLength={60} /></label>
+                </div>
+                {(!/\p{L}/u.test(first) || !/\p{L}/u.test(last)) && <p className="ms-hint">Both your first name and your last name are needed.</p>}
                 <div className="ms-row">
                   <button type="button" className="ms-btn" onClick={() => setStep("read")}><ArrowLeft size={16} aria-hidden="true" /> Back to the agreement</button>
-                  <button type="button" className="ms-btn is-primary" disabled={name.trim().split(/\s+/).filter((w) => /\p{L}/u.test(w)).length < 2} onClick={() => setStep("sign")}>Next: sign <ArrowRight size={16} aria-hidden="true" /></button>
+                  <button type="button" className="ms-btn is-primary" disabled={!/\p{L}/u.test(first) || !/\p{L}/u.test(last)} onClick={() => setStep("sign")}>Next: sign <ArrowRight size={16} aria-hidden="true" /></button>
                 </div>
               </div>
             )}

@@ -65,3 +65,5 @@
 .ms-sub-h { font-size: 15px; margin: 18px 0 4px; }
 .ms-details { margin-top: 14px; }
 .ms-details summary { cursor: pointer; color: var(--ms-brand); font-weight: 600; }
+.ms-name-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 520px) { .ms-name-grid { grid-template-columns: 1fr; } }
