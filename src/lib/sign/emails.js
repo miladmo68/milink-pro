@@ -24,7 +24,8 @@ export function buildEmail(kind, d) {
       spec = {
         subject: `Your Milink verification code: ${d.code}`,
         heading: "Confirm your email address",
-        copy: `Your verification code is ${d.code}. It expires in 10 minutes. Enter it on the signing page to open your agreement. If you did not request this code, you can ignore this email; nobody can open the agreement without it.`,
+        copy: "Enter this code on the signing page to open your agreement. It expires in 10 minutes. If you did not ask for it, you can ignore this email; nobody can open the agreement without it.",
+        code: d.code,
         buttonLabel: "Open signing page",
         href: d.link,
         metadata: meta,
@@ -103,7 +104,7 @@ export function buildEmail(kind, d) {
     default:
       throw new Error(`Unknown email kind: ${kind}`);
   }
-  const html = renderEmailTemplate({ ...spec, eyebrow: "Milink Sign" });
-  const text = `${renderPlainText(spec)}\n\n${SIGN_OFF}`;
+  const html = renderEmailTemplate({ ...spec, eyebrow: "Milink Sign", align: "center" });
+  const text = `${spec.code ? `Your verification code is ${spec.code}.\n\n` : ""}${renderPlainText(spec)}\n\n${SIGN_OFF}`;
   return { subject: spec.subject, html: html.replace(/\n/g, "\n"), text };
 }

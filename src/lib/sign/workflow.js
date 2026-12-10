@@ -1,7 +1,8 @@
 import { renderTemplate } from "./engine.js";
 import { clientTemplateBody, clientComputed, deriveClientVars } from "./templates/client-website.js";
 import { partnerTemplateBody, partnerComputed, derivePartnerVars } from "./templates/partner-sales.js";
-import { renderAgreementPdf, appendSignaturePage, renderCertificatePdf, decodeSignaturePng, lastPageOnly } from "./pdf.js";
+import { renderAgreementPdf, appendSignaturePage, renderCertificatePdf, decodeSignaturePng, lastPageOnly, SIGNATURE_LAYOUT } from "./pdf.js";
+import { PDFDocument } from "pdf-lib";
 import { newToken, hashSecret, safeEqualHex, newOtp, newSessionId, sha256Hex, maskEmail, isValidEmail } from "./tokens.js";
 import { buildEmail } from "./emails.js";
 import { loadSettings } from "./settings.js";
@@ -353,7 +354,9 @@ export function createWorkflow({ store, mailer, appUrl = BUSINESS.url, now = () 
       if (!last || now() - new Date(last.created_at) > 600000) await event(agreement.id, "viewed", "recipient", signer.name, { ip: meta.ip || null });
     }
     const pdf = await currentPdf(agreement, settings, await signaturesSoFar(agreement.id));
-    return { ok: true, title: agreement.title, reference: agreement.reference, content: agreement.content, source: agreement.source, docHash: agreement.content_hash, signerName: signer.name, signerEmail: signer.email, alreadySigned: Boolean(signer.signed_at), pdf };
+    const pageCount = (await PDFDocument.load(pdf)).getPageCount();
+    const fields = { pageIndex: pageCount - 1, page: SIGNATURE_LAYOUT.page, ...SIGNATURE_LAYOUT.recipient };
+    return { ok: true, fields, title: agreement.title, reference: agreement.reference, content: agreement.content, source: agreement.source, docHash: agreement.content_hash, signerName: signer.name, signerEmail: signer.email, alreadySigned: Boolean(signer.signed_at), pdf };
   }
 
   async function saveSignature(a, role, dataUrl) {

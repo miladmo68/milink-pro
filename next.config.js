@@ -34,6 +34,11 @@ const securityHeaders = [
 ];
 
 const nextConfig = {
+  // pdf.js (used only on the signing page) references the optional Node "canvas" package; browsers don't need it.
+  webpack: (config) => {
+    config.resolve.alias = { ...(config.resolve.alias || {}), canvas: false };
+    return config;
+  },
   reactStrictMode: true,
   poweredByHeader: false,
   // Old short service URLs (/services/web etc.) moved to descriptive slugs on 2026-11-03.

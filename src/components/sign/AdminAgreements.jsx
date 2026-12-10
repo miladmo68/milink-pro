@@ -24,13 +24,20 @@ export default function AdminAgreements() {
 
   const say = (text, tone = "go") => setNotice({ text, tone });
   const load = useCallback(async () => {
-    setLoading(true);
+    // No "Loading…" flash on the background refresh; the first load shows it via the initial state.
     const [list, dash] = await Promise.all([signCall("admin", "list", { archived: filter === "archived" }), signCall("admin", "dashboard")]);
     if (list.ok) setItems(list.items); else say(list.error, "stop");
     if (dash.ok) setStats(dash);
     setLoading(false);
   }, [filter]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (view !== "list") return undefined;
+    const tick = () => { if (document.visibilityState === "visible") load(); };
+    const timer = setInterval(tick, 15000);
+    document.addEventListener("visibilitychange", tick);
+    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", tick); };
+  }, [view, load]);
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get("id");
     if (id) { setSelected(id); setView("detail"); }
@@ -246,6 +253,15 @@ function AgreementDetail({ id, onBack, onEdit, say, notice }) {
   }, [sign, id]);
   const load = useCallback(async () => { const r = await signCall("admin", "detail", { id }); if (r.ok) setD(r); else setMsg({ text: r.error, tone: "stop" }); }, [id]);
   useEffect(() => { load(); }, [load]);
+  // Keep the page live: while the agreement is still moving, check for changes every 8 seconds (only when the tab is visible).
+  const status = d?.agreement?.status;
+  useEffect(() => {
+    if (!status || ["completed", "cancelled", "declined", "expired"].includes(status)) return undefined;
+    const tick = () => { if (document.visibilityState === "visible") load(); };
+    const timer = setInterval(tick, 8000);
+    document.addEventListener("visibilitychange", tick);
+    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", tick); };
+  }, [status, load]);
 
   const act = async (action, body = {}, ok = "Done.") => {
     setBusy(action); setMsg(null);

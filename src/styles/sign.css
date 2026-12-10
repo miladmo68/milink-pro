@@ -180,3 +180,39 @@
   .ag-form-head h2 { font-size: 24px; }
 }
 @media (max-width: 640px) { .ag-steps { grid-template-columns: 1fr 1fr; column-gap: 12px; } }
+
+/* ---------- Sign on the PDF ---------- */
+.ms-intro h2 { margin-bottom: 4px; }
+.ms-center { display: flex; justify-content: center; text-align: center; }
+.ms-big { min-height: 52px; padding: 0 28px; font-size: 16px; }
+.ms-finish { display: grid; gap: 14px; }
+.pv { display: grid; gap: 14px; }
+.pv-bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; background: #fff; border: 1px solid var(--ms-line); border-radius: 14px; box-shadow: 0 6px 20px rgb(15 40 90 / .08); font-size: 14.5px; }
+.pv-bar-btn { min-height: 40px; }
+.pv-ready { color: var(--ms-go); font-weight: 700; }
+.pv-pages { display: grid; gap: 14px; }
+.pv-loading { padding: 60px 20px; text-align: center; color: var(--ms-muted); background: #fff; border: 1px solid var(--ms-line); border-radius: 14px; }
+.pv-page { position: relative; width: 100%; background: #fff; border: 1px solid var(--ms-line); border-radius: 6px; box-shadow: 0 2px 10px rgb(15 40 90 / .06); overflow: hidden; user-select: none; -webkit-user-select: none; }
+.pv-page > img { display: block; width: 100%; height: 100%; pointer-events: none; }
+.pv-field { position: absolute; display: flex; align-items: center; padding: 0 2px; border: 2px solid #e6a700; border-radius: 4px; background: rgb(255 214 64 / .38); color: #5a4200; font: inherit; cursor: pointer; overflow: hidden; }
+.pv-field:hover { background: rgb(255 214 64 / .55); }
+.pv-field:focus-visible { outline: 3px solid rgb(31 111 255 / .55); outline-offset: 2px; }
+.pv-field.is-filled { border: 1.5px dashed rgb(31 111 255 / .45); background: #fff; }
+.pv-field.is-sig.is-filled { background: transparent; }
+.pv-field.is-sig:not(.is-filled) { animation: pv-pulse 1.8s ease-in-out infinite; }
+.pv-field.is-date { cursor: default; border: 1px dashed var(--ms-line); background: rgb(240 244 250 / .7); color: var(--ms-muted); }
+.pv-field.is-date span { font-size: clamp(7px, 1.25vw, 11px); padding-left: 2px; white-space: nowrap; }
+.pv-tag { display: inline-flex; align-items: center; gap: 4px; font-size: clamp(9px, 1.6vw, 13px); font-weight: 700; white-space: nowrap; padding-left: 4px; }
+.pv-name { font-size: clamp(8px, 1.55vw, 13px); color: #0d1b33; padding-left: 4px; white-space: nowrap; }
+.pv-sig-img { max-height: 100%; max-width: 100%; object-fit: contain; object-position: left center; }
+.pv-sig-typed { font-family: "Brush Script MT", "Segoe Script", "Snell Roundhand", cursive; font-size: clamp(14px, 3.4vw, 28px); color: #0d1b33; white-space: nowrap; padding-left: 4px; }
+@keyframes pv-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgb(230 167 0 / .45); } 50% { box-shadow: 0 0 0 6px rgb(230 167 0 / 0); } }
+@media (prefers-reduced-motion: reduce) { .pv-field.is-sig:not(.is-filled) { animation: none; } }
+.pv-modal { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; background: rgb(10 20 40 / .5); }
+.pv-sheet { width: min(560px, 100%); max-height: calc(100dvh - 32px); overflow: auto; background: #fff; border-radius: 18px; padding: 20px; display: grid; gap: 12px; box-shadow: 0 24px 60px rgb(10 20 40 / .3); }
+.pv-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pv-sheet-head h2 { margin: 0; font-size: 19px; }
+.pv-sheet p { margin: 0; color: #3a4a66; }
+.pv-close { width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid var(--ms-line); border-radius: 50%; background: #fff; cursor: pointer; }
+@media (max-width: 520px) { .pv-modal { place-items: end center; padding: 0; } .pv-sheet { border-radius: 18px 18px 0 0; width: 100%; } }
+@media (max-width: 480px) { .pv-bar { padding: 8px 10px; font-size: 13px; } .pv-bar > span { white-space: nowrap; } .pv-bar-btn { min-height: 38px; padding: 0 14px; font-size: 14px; } }

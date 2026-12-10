@@ -236,6 +236,12 @@ function setMeta(doc, { title, reference, createdAt, subject }) {
   doc.setModificationDate(date);
 }
 
+/**
+ * Where the recipient's fields sit on the signature page (PDF points, origin bottom-left), recorded on every draw.
+ * The signature page always starts on a fresh page, so these positions are the same for every agreement.
+ */
+export const SIGNATURE_LAYOUT = { page: { w: PAGE.w, h: PAGE.h }, recipient: null };
+
 /** The signature page is generated at fixed coordinates, so signatures always land exactly where the blanks were. */
 function drawSignaturePage(w, { parties, signatures = {}, reference, docHash }) {
   w.newPage();
@@ -258,6 +264,13 @@ function drawSignaturePage(w, { parties, signatures = {}, reference, docHash }) 
     const sig = signatures[block.key];
     const boxX = M.l + 14;
     const boxY = top - 150;
+    if (block.key === "recipient") {
+      SIGNATURE_LAYOUT.recipient = {
+        name: { x: M.l + 66, y: top - 47, w: 300, h: 17 },
+        signature: { x: boxX, y: boxY + 9, w: 250, h: 50 },
+        date: { x: boxX + 280, y: boxY + 9, w: 160, h: 22 },
+      };
+    }
     w.page.drawText("Signature", { x: boxX, y: boxY + 62, size: 8, font: w.f.regular, color: GRAY });
     w.page.drawLine({ start: { x: boxX, y: boxY + 8 }, end: { x: boxX + 250, y: boxY + 8 }, thickness: 0.7, color: NAVY });
     w.page.drawText("Date (UTC)", { x: boxX + 280, y: boxY + 62, size: 8, font: w.f.regular, color: GRAY });
