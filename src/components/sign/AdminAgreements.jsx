@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Archive, Ban, Check, Copy, Download, Eye, FilePlus2, FileSignature, RefreshCw, Search, Send, Settings, ShieldCheck, Trash2, Upload } from "lucide-react";
 import SignaturePad from "./SignaturePad.jsx";
 import { STATUS, fmtDate, fmtMoney, signCall } from "./signApi.js";
+import { deriveClientVars } from "../../lib/sign/templates/client-website.js";
 import "../../styles/sign.css";
 
 const cx = (...v) => v.filter(Boolean).join(" ");
@@ -118,7 +119,13 @@ function AgreementForm({ initial, onCancel, onSaved }) {
     if (key === "package" && cfg?.packages[v]?.priceCents && !cur.development_price) next.development_price = (cfg.packages[v].priceCents / 100).toFixed(2);
     return next;
   });
-  const groups = useMemo(() => defs.reduce((acc, d) => ({ ...acc, [d.group]: [...(acc[d.group] || []), d] }), {}), [defs]);
+  const visible = (d) => !d.showIf || d.showIf.in.includes(String(d.showIf.key in inputs ? inputs[d.showIf.key] : defs.find((x) => x.key === d.showIf.key)?.default ?? ""));
+  const groups = useMemo(() => defs.filter(visible).reduce((acc, d) => ({ ...acc, [d.group]: [...(acc[d.group] || []), d] }), {}), [defs, inputs]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Live price summary for client agreements, calculated with the same code that writes the contract.
+  const summary = useMemo(() => {
+    if (kind !== "client_website" || !cfg) return null;
+    try { const filled = Object.fromEntries(defs.map((d) => [d.key, value(d)])); const r = deriveClientVars(filled, { business: { email: "info@milink.ca" } }); return { q: r.quote, v: r.vars, errors: r.errors }; } catch { return null; }
+  }, [kind, cfg, defs, inputs]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = async () => {
     setBusy(true); setError("");
@@ -167,12 +174,45 @@ function AgreementForm({ initial, onCancel, onSaved }) {
             <section className="d-panel" key={group}>
               <div className="d-panel-head"><div><h3>{group}</h3></div></div>
               <div className="d-panel-body d-fields">{list.map((d) => <Field key={d.key} def={d} value={value(d)} onChange={(v) => set(d.key, v)} />)}</div>
+              {group === "Price" && summary && <PriceSummary {...summary} />}
             </section>
           ))}
           <div className="d-btn-row"><button type="button" className="d-btn" onClick={onCancel}>Cancel</button><button type="button" className="d-btn is-primary" disabled={busy} onClick={save}>{busy ? "Saving…" : "Save draft and preview"}</button></div>
         </>
       )}
     </>
+  );
+}
+
+function PriceSummary({ q, v, errors }) {
+  if (!q) return null;
+  const row = (label, amount, cls) => <div className={cx("ag-sum-row", cls)}><span>{label}</span><b>{amount}</b></div>;
+  return (
+    <div className="ag-sum" aria-live="polite">
+      <h4>Price summary</h4>
+      {row("Website price and services", fmtMoney(q.developmentCents + q.additionalTotalCents))}
+      {q.discountCents > 0 && row(v.discount_label, `−${fmtMoney(q.discountCents)}`, "is-off")}
+      {q.hostingCents > 0 && row("Hosting and domain, first year", fmtMoney(q.hostingCents))}
+      {row(q.taxBps ? v.tax_label : "Sales tax", q.taxBps ? fmtMoney(q.taxCents) : "Not charged")}
+      {row("Total the client pays", fmtMoney(q.totalCents), "is-total")}
+      <p>Paid in two parts: {fmtMoney(q.initialPaymentCents)} before work starts, then {fmtMoney(q.finalPaymentCents)} at the end.</p>
+      {errors?.length > 0 && <p className="ag-sum-err">{errors[0]}</p>}
+    </div>
+  );
+}
+
+const ROLE = (a, s) => (s.role === "milink" ? "Milink" : a.category === "partner" ? "Partner" : "Client");
+const WHO = (e, a) => (e.actor_type === "admin" ? "You (Milink)" : e.actor_type === "system" ? "Automatic" : e.actor_type === "recipient" ? (a.recipient_name || "Recipient") : e.actor_label || "");
+const shortDate = (v) => (v ? new Intl.DateTimeFormat("en-CA", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Toronto" }).format(new Date(v)) : "");
+
+function Progress({ a }) {
+  const other = a.category === "partner" ? "Partner" : "Client";
+  const steps = [["Draft", true], ["Sent", Boolean(a.sent_at)], ["Opened", Boolean(a.first_viewed_at)], [`${other} signed`, Boolean(a.recipient_signed_at)], ["Milink signed", a.status === "completed"], ["Completed", a.status === "completed"]];
+  const current = steps.findIndex(([, done]) => !done);
+  return (
+    <ol className="ag-steps" aria-label="Progress">
+      {steps.map(([label, done], i) => <li key={label} className={cx(done && "is-done", i === current && "is-now")}><span aria-hidden="true">{done ? <Check size={13} /> : i + 1}</span>{label}</li>)}
+    </ol>
   );
 }
 
@@ -223,7 +263,13 @@ function AgreementDetail({ id, onBack, onEdit, say, notice }) {
   return (
     <>
       <div className="d-btn-row"><button type="button" className="d-btn is-sm" onClick={onBack}>← All agreements</button></div>
-      <div className="d-page-head"><h2>{a.title}</h2><p>{a.reference} · {a.category === "partner" ? "Partner" : "Client"} · <Pill status={a.status} /></p></div>
+      <section className="d-panel ag-head">
+        <div className="ag-head-top">
+          <div><small>{a.reference} · {a.category === "partner" ? "Partner agreement" : "Client agreement"}</small><h2>{a.title}</h2><p>{a.recipient_name}{a.company_name ? ` · ${a.company_name}` : ""}</p></div>
+          <Pill status={a.status} />
+        </div>
+        {["declined", "expired", "cancelled"].includes(a.status) ? <div className="d-notice is-stop" style={{ margin: 0 }}>{a.status === "declined" ? "The recipient declined this agreement." : a.status === "expired" ? "The 7-day signing link expired before it was signed." : "This agreement was cancelled. Its link no longer works."}</div> : <Progress a={a} />}
+      </section>
       {(msg || notice) && <div className={cx("d-notice", `is-${(msg || notice).tone}`)} role="status">{(msg || notice).text}</div>}
       {busy && <div className="d-notice is-wait" role="status">Working… please wait.</div>}
       {previewUrl && <div className="d-notice is-plain"><a href={previewUrl} target="_blank" rel="noreferrer">Open preview</a></div>}
@@ -231,7 +277,7 @@ function AgreementDetail({ id, onBack, onEdit, say, notice }) {
       {ask === "cancel" && <div className="d-notice is-stop" role="alertdialog" aria-label="Confirm cancelling">Cancel this agreement? The signing link will stop working. <div className="d-btn-row" style={{ marginTop: 8 }}><button type="button" className="d-btn is-sm is-danger" disabled={!!busy} onClick={() => run("cancel", {}, "Agreement cancelled.")}>Yes, cancel it</button><button type="button" className="d-btn is-sm" onClick={() => setAsk("")}>Keep it</button></div></div>}
       {ask === "delete" && <div className="d-notice is-stop" role="alertdialog" aria-label="Confirm deleting"><b>Delete {a.reference}?</b> {a.status === "completed" ? "This agreement is signed. Deleting it removes it from your lists, the portal and every link, and you will not be able to open it again. The people who signed already have their own copy by email. For legal safety, a hidden record is kept in the database." : "It will disappear from your lists and you will not be able to open it again. A hidden record is kept in the database."}{a.status === "completed" && <label style={{ display: "block", marginTop: 8 }}>To confirm, type <b>{a.reference}</b><input className="d-input" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" style={{ marginTop: 4 }} /></label>}<div className="d-btn-row" style={{ marginTop: 8 }}><button type="button" className="d-btn is-sm is-danger" disabled={!!busy || (a.status === "completed" && typed.trim().toUpperCase() !== String(a.reference).toUpperCase())} onClick={async () => { const r = await run("delete", { confirmReference: typed }, "Deleted."); if (r.ok) onBack(); }}>Yes, delete it</button><button type="button" className="d-btn is-sm" onClick={() => { setAsk(""); setTyped(""); }}>Keep it</button></div></div>}
       {link && <div className="d-notice is-wait">New signing link (copy it now, it is shown once): <code style={{ wordBreak: "break-all" }}>{link}</code> <button type="button" className="d-btn is-sm" onClick={() => navigator.clipboard?.writeText(link)}><Copy size={14} /> Copy</button></div>}
-      {!d.chain.ok && <div className="d-notice is-stop" role="alert">The audit trail failed its integrity check at event {d.chain.brokenAt}. Do not rely on this record.</div>}
+      {d.chain && !d.chain.ok && <div className="d-notice is-stop" role="alert">The audit trail failed its integrity check at event {d.chain.brokenAt}. Do not rely on this record.</div>}
       <section className="d-panel"><div className="d-panel-head"><h3>Actions</h3></div><div className="d-panel-body d-btn-row">
         <button type="button" className="d-btn is-sm" onClick={preview}><Eye size={15} /> Preview PDF</button>
         {can.edit && a.source === "template" && <button type="button" className="d-btn is-sm" onClick={() => onEdit(a)}>Edit draft</button>}
@@ -254,21 +300,64 @@ function AgreementDetail({ id, onBack, onEdit, say, notice }) {
             <div className="d-btn-row" style={{ marginTop: 12 }}><button type="button" className="d-btn is-primary" disabled={!sig || busy === "countersign"} onClick={async () => { const r = await act("countersign", { signature: sig, name: "Milink Digital Agency" }, "Completed. The signed PDF and certificate were emailed."); if (r.ok) setSign(false); }}>{busy === "countersign" ? "Signing…" : "Sign and complete"}</button><button type="button" className="d-btn" onClick={() => setSign(false)}>Cancel</button></div></div></section>
       )}
       <div className="d-split">
-        <section className="d-panel"><div className="d-panel-head"><h3>Details</h3></div><div className="d-panel-body"><dl className="d-deflist">
-          <div><dt>Recipient</dt><dd>{a.recipient_name} · {a.recipient_email}</dd></div>
-          {a.company_name && <div><dt>Company</dt><dd>{a.company_name}</dd></div>}
-          {a.project_value_cents != null && <div><dt>Project value</dt><dd>{fmtMoney(a.project_value_cents)}</dd></div>}
-          <div><dt>Sent</dt><dd>{fmtDate(a.sent_at) || "Not sent"}</dd></div>
-          <div><dt>Link expires</dt><dd>{fmtDate(a.expires_at) || "n/a"}</dd></div>
-          {a.completed_at && <div><dt>Completed</dt><dd>{fmtDate(a.completed_at)}</dd></div>}
-          {a.decline_reason && <div><dt>Decline reason</dt><dd>{a.decline_reason}</dd></div>}
-          {a.final_sha256 && <div><dt>Signed PDF SHA-256</dt><dd style={{ wordBreak: "break-all", fontSize: 12 }}>{a.final_sha256}</dd></div>}
-          {a.content_hash && <div><dt>Content SHA-256</dt><dd style={{ wordBreak: "break-all", fontSize: 12 }}>{a.content_hash}</dd></div>}
-        </dl></div></section>
-        <section className="d-panel"><div className="d-panel-head"><h3>Signers</h3></div><div className="d-panel-body"><ul className="d-list">{d.signers.map((s) => <li key={s.id}><b>{s.role === "milink" ? "Milink" : a.category === "partner" ? "Partner" : "Client"}</b>: {s.name}<br /><small>{s.signed_at ? `Signed ${fmtDate(s.signed_at)} (${s.signature_method})` : "Not signed yet"}{s.email_verified_at ? ` · email verified ${fmtDate(s.email_verified_at)}` : ""}</small></li>)}</ul></div></section>
+        <section className="d-panel">
+          <div className="d-panel-head"><h3>Summary</h3></div>
+          <dl className="ag-facts">
+            <div><dt>{a.category === "partner" ? "Partner" : "Client"}</dt><dd>{a.recipient_name}{a.company_name && <small>{a.company_name}</small>}</dd></div>
+            <div><dt>Email</dt><dd>{a.recipient_email}</dd></div>
+            {a.project_value_cents != null && <div><dt>Total value</dt><dd>{fmtMoney(a.project_value_cents)}</dd></div>}
+            <div><dt>Sent</dt><dd>{fmtDate(a.sent_at) || "Not sent yet"}</dd></div>
+            {a.sent_at && a.status !== "completed" && <div><dt>Link valid until</dt><dd>{fmtDate(a.expires_at)}</dd></div>}
+            {a.completed_at && <div><dt>Completed</dt><dd>{fmtDate(a.completed_at)}</dd></div>}
+            {a.decline_reason && <div><dt>Reason given</dt><dd>{a.decline_reason}</dd></div>}
+          </dl>
+        </section>
+        <section className="d-panel">
+          <div className="d-panel-head"><h3>Signatures</h3></div>
+          <ul className="ag-signers">
+            {d.signers.map((s) => (
+              <li key={s.id} className={s.signed_at ? "is-done" : ""}>
+                <span className="ag-signer-icon" aria-hidden="true">{s.signed_at ? <Check size={16} /> : <FileSignature size={16} />}</span>
+                <div><b>{ROLE(a, s)}</b><span>{s.signed_name || s.name}</span></div>
+                <small>{s.signed_at ? `Signed ${shortDate(s.signed_at)}` : s.email_verified_at ? "Opened, not signed" : "Waiting"}</small>
+              </li>
+            ))}
+          </ul>
+        </section>
       </div>
-      <section className="d-panel"><div className="d-panel-head"><h3>Activity</h3></div><div className="d-panel-body"><ol className="d-timeline">{d.events.map((e) => <li key={e.id}><b>{e.label}</b><br /><small>{fmtDate(e.created_at)} · {e.actor_label || e.actor_type}</small></li>)}</ol></div></section>
-      <section className="d-panel"><div className="d-panel-head"><h3>Emails</h3></div><div className="d-panel-body">{d.emails.length ? <ul className="d-list">{d.emails.map((e) => <li key={e.id}>{e.subject}<br /><small>{e.to_email} · {e.status}{e.status === "failed" ? ` (${e.attempts} tries, will retry)` : ""}</small></li>)}</ul> : <p>No emails yet.</p>}</div></section>
+      <section className="d-panel">
+        <div className="d-panel-head"><h3>Activity</h3></div>
+        <ol className="ag-feed">
+          {[...d.events].reverse().map((e) => (
+            <li key={e.id} className={/declined|cancelled|expired|failed|wrong/i.test(e.event_type) ? "is-warn" : /signed|completed/.test(e.event_type) ? "is-good" : ""}>
+              <span className="ag-dot" aria-hidden="true" />
+              <div><b>{e.label}</b><small>{WHO(e, a)}</small></div>
+              <time dateTime={e.created_at}>{shortDate(e.created_at)}</time>
+            </li>
+          ))}
+        </ol>
+      </section>
+      <section className="d-panel">
+        <div className="d-panel-head"><h3>Emails sent</h3></div>
+        {d.emails.length ? (
+          <ul className="ag-mails">
+            {d.emails.map((e) => (
+              <li key={e.id}>
+                <div><b>{e.subject}</b><small>To {String(e.to_email).toLowerCase() === "info@milink.ca" ? "Milink (copy)" : e.to_email}</small></div>
+                <span className={cx("d-pill", e.status === "sent" ? "is-go" : e.status === "failed" ? "is-stop" : "is-wait")}>{e.status === "sent" ? "Delivered" : e.status === "failed" ? `Failed, retrying (${e.attempts})` : "Sending"}</span>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="ag-empty">No emails yet.</p>}
+      </section>
+      {(a.content_hash || a.final_sha256) && (
+        <details className="ag-tech">
+          <summary>Technical record (document fingerprints)</summary>
+          <p>These codes prove the PDF has not been changed. Use “Verify a PDF” on the Agreements page to check a copy.</p>
+          {a.content_hash && <p><b>Agreement text</b><code>{a.content_hash}</code></p>}
+          {a.final_sha256 && <p><b>Signed PDF</b><code>{a.final_sha256}</code></p>}
+        </details>
+      )}
     </>
   );
 }

@@ -18,7 +18,7 @@ export async function POST(request, { params }) {
   const body = await readJson(request, 4_500_000);
   if (body === null) return json({ error: "That request is too large." }, 413);
   const wf = getSignWorkflow();
-  const actor = { id: auth.user.id, label: auth.user.email || "Admin" };
+  const actor = { id: auth.user.id, label: "Milink admin" };
   try {
     switch (action) {
       case "dashboard": return json({ ok: true, ...(await wf.dashboard()), isMemory: wf.isMemory });

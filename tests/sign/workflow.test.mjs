@@ -290,3 +290,22 @@ test("partner agreement: official lead email only, returning-client rules, clien
   for (const phrase of ["never increase the cumulative client count", "current qualified rate", "domain renewals", "50% of the website price is paid upfront", "Extended instalment plans are not offered", "about CAD $100 per year", "Net project profit", "Final commission payment", "never deducted twice", "No commission is paid in part on deposits", "15 calendar days", "90"]) assert.ok(txt.includes(phrase), phrase);
   for (const pct of ["15%", "20%", "25%", "30%"]) assert.ok(txt.includes(pct), pct);
 });
+
+test("client discount by percent or dollars, and optional Ontario HST 13%", async () => {
+  const { wf } = setup();
+  const q = async (extra) => { const d = await wf.createDraft({ kind: "client_website", inputs: { ...CLIENT, hosting_price: "100", ...extra } }); assert.ok(d.ok, d.message); return d.agreement; };
+  const txt = (a) => JSON.stringify(a.content);
+  const none = await q({});
+  assert.ok(txt(none).includes("None applied to this quote"));
+  const pct = await q({ discount_type: "percent", discount_percent: "10" });
+  assert.ok(txt(pct).includes("Discount (10%)") && txt(pct).includes("69.90"));
+  const amt = await q({ discount_type: "amount", discount: "99" });
+  assert.ok(txt(amt).includes("99.00"));
+  const hst = await q({ tax_mode: "on_hst", tax_number: "123456789RT0001" });
+  // (699 + 100) x 13% = 103.87
+  assert.ok(txt(hst).includes("Ontario HST (13%)") && txt(hst).includes("103.87") && txt(hst).includes("123456789RT0001"));
+  const both = await q({ discount_type: "percent", discount_percent: "10", tax_mode: "on_hst" });
+  // (699 - 69.90 + 100) x 13% = 94.78
+  assert.ok(txt(both).includes("94.78"), "tax is calculated after the discount");
+  assert.equal((await wf.createDraft({ kind: "client_website", inputs: { ...CLIENT, discount_type: "percent", discount_percent: "150" } })).ok, false);
+});

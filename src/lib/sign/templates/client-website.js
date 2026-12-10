@@ -52,8 +52,12 @@ export const CLIENT_VARIABLES = [
   { key: "conditions", label: "Project-specific conditions", type: "longtext", group: "Project" },
   { key: "development_price", label: "Website price (CAD)", type: "money", required: true, group: "Price" },
   { key: "additional_lines", label: "Additional services (one per line: Description | 120.00)", type: "longtext", group: "Price" },
-  { key: "discount", label: "Discount (CAD)", type: "money", group: "Price" },
-  { key: "tax_percent", label: "Sales tax (%) (0 if none)", type: "number", default: "0", group: "Price" },
+  { key: "discount_type", label: "Discount", type: "select", options: [{ value: "none", label: "No discount" }, { value: "percent", label: "Percentage off (%)" }, { value: "amount", label: "Dollar amount off (CAD)" }], default: "none", group: "Price", help: "Applies to the website price and additional services. Hosting and domain are never discounted." },
+  { key: "discount_percent", label: "Discount (%)", type: "number", group: "Price", showIf: { key: "discount_type", in: ["percent"] } },
+  { key: "discount", label: "Discount amount (CAD)", type: "money", group: "Price", showIf: { key: "discount_type", in: ["amount"] } },
+  { key: "tax_mode", label: "Sales tax", type: "select", options: [{ value: "none", label: "No sales tax (not registered yet)" }, { value: "on_hst", label: "Ontario HST 13%" }, { value: "other", label: "Other rate" }], default: "none", group: "Price", help: "Turn this on once Milink is registered for HST/GST. Tax is added on top of the price after any discount." },
+  { key: "tax_percent", label: "Sales tax rate (%)", type: "number", group: "Price", showIf: { key: "tax_mode", in: ["other"] } },
+  { key: "tax_number", label: "HST/GST registration number (optional)", type: "text", group: "Price", showIf: { key: "tax_mode", in: ["on_hst", "other"] }, help: "Printed under the price table when filled in." },
   { key: "initial_percent", label: "Initial payment (%) of the work", type: "number", default: "50", group: "Price" },
   { key: "payment_methods", label: "Payment methods offered", type: "multiselect", options: Object.entries(PAYMENT_METHODS).map(([value, label]) => ({ value, label })), default: ["etransfer"], required: true, group: "Payment" },
   { key: "payment_other", label: "Other payment method details", type: "text", group: "Payment" },
@@ -92,16 +96,26 @@ export function deriveClientVars(inputs = {}, { business = {} } = {}) {
   const hostingMode = inputs.hosting_mode || "milink_hosting_domain";
   const hostingCents = hostingMode === "client_own" ? 0 : parseMoneyToCents(inputs.hosting_price ?? "100") ?? null;
   if (hostingCents === null) errors.push("Hosting and domain price is not a valid amount.");
-  const discount = parseMoneyToCents(inputs.discount || "0");
+  // Discount: none, a percentage of the work, or a fixed dollar amount (older drafts with only an amount count as "amount").
+  const discountType = inputs.discount_type || (parseMoneyToCents(inputs.discount || "0") ? "amount" : "none");
+  const discountPct = Number(String(inputs.discount_percent ?? "0").replace(",", "."));
+  if (discountType === "percent" && (!Number.isFinite(discountPct) || discountPct <= 0 || discountPct > 100)) errors.push("Discount percentage must be between 0 and 100.");
+  let discount = discountType === "amount" ? parseMoneyToCents(inputs.discount || "0") : 0;
   if (discount === null) errors.push("Discount is not a valid amount.");
   const renewal = parseMoneyToCents(inputs.renewal_price || inputs.hosting_price || "0") ?? 0;
-  const taxPercent = Number(String(inputs.tax_percent ?? "0").replace(",", "."));
+  // Sales tax: off, Ontario HST 13%, or another rate (older drafts with only a rate count as "other").
+  const taxMode = inputs.tax_mode || (Number(inputs.tax_percent) > 0 ? "other" : "none");
+  const taxPercent = taxMode === "on_hst" ? 13 : taxMode === "other" ? Number(String(inputs.tax_percent ?? "0").replace(",", ".")) : 0;
   if (!Number.isFinite(taxPercent) || taxPercent < 0 || taxPercent > 30) errors.push("Sales tax must be between 0 and 30 percent.");
   const initialPercent = Number(String(inputs.initial_percent ?? "50").replace(",", "."));
   if (!Number.isFinite(initialPercent) || initialPercent < 0 || initialPercent > 100) errors.push("Initial payment must be between 0 and 100 percent.");
   const extras = parseAdditionalLines(inputs.additional_lines);
   for (const line of extras) if (line.raw && (!line.label || !(line.cents > 0))) errors.push(`Additional service "${line.raw}" needs a description and an amount (Description | 120.00).`);
 
+  if (discountType === "percent" && Number.isFinite(discountPct) && discountPct > 0) {
+    const work = (dev ?? 0) + extras.reduce((sum, line) => sum + (line.cents > 0 ? line.cents : 0), 0);
+    discount = Math.round((work * Math.min(discountPct, 100)) / 100);
+  }
   const quote = computeQuote({
     developmentCents: dev ?? 0,
     additionalLines: extras,
@@ -184,6 +198,9 @@ export function deriveClientVars(inputs = {}, { business = {} } = {}) {
     has_pages: Boolean(inputs.pages || pkg.pages),
     has_revisions: Boolean(inputs.revisions || pkg.revisions),
     quote,
+    discount_label: discountType === "percent" && discountPct > 0 ? `Discount (${String(discountPct)}%)` : "Discount",
+    tax_label: taxMode === "on_hst" ? "Ontario HST (13%)" : `Sales tax (${String(taxPercent)}%)`,
+    tax_number: taxMode !== "none" ? String(inputs.tax_number || "").trim() : "",
   };
   const timing = vars.hosting_timing_text;
   vars.hosting_glance = { milink_hosting_domain: `First year included, ${formatCents(quote.hostingCents)} (${timing})`, custom: `First year included, ${formatCents(quote.hostingCents)} (${timing})`, hosting_only: `Hosting, first year included, ${formatCents(quote.hostingCents)}; domain not included`, domain_only: `Domain, first year included, ${formatCents(quote.hostingCents)}; hosting not included`, client_own: "Provided and paid by the Client" }[hostingMode] || "";
@@ -200,11 +217,11 @@ export const clientComputed = {
     const q = vars.quote;
     const rows = [[vars.package_label || "Website development", money(q.developmentCents)]];
     q.additionalLines.forEach((line) => rows.push([`Additional service: ${line.label}`, money(line.cents)]));
-    if (q.discountCents) rows.push(["Discount", `-${money(q.discountCents)}`]);
+    if (q.discountCents) rows.push([vars.discount_label || "Discount", `-${money(q.discountCents)}`]);
     rows.push(["Development subtotal", money(q.workSubtotalCents)]);
     if (vars.hosting_included) rows.push([`Hosting and domain, first year (separate from development; renews yearly)`, money(q.hostingCents)]);
     else rows.push(["Hosting and domain", "Not included: provided by the Client"]);
-    rows.push([q.taxBps ? `Sales tax (${(q.taxBps / 100).toString()}%)` : "Sales tax", q.taxBps ? money(q.taxCents) : "None applied to this quote"]);
+    rows.push([q.taxBps ? vars.tax_label : "Sales tax", q.taxBps ? money(q.taxCents) : "None applied to this quote"]);
     rows.push(["**Total contract value**", `**${money(q.totalCents)}**`]);
     return { t: "table", head: ["Item", "Amount (CAD)"], rows, widths: [0.72, 0.28] };
   },
@@ -272,6 +289,7 @@ export const clientTemplateBody = {
       blocks: [
         { t: "p", text: "All amounts are in Canadian dollars (CAD). Hosting and domain are listed separately because they are not part of the development price." },
         { t: "computed", id: "fee_table" },
+        { t: "p", text: "HST/GST registration number: **{{tax_number}}**", if: "tax_number" },
       ],
     },
     {
