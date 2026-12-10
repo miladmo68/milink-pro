@@ -176,6 +176,8 @@ function AgreementDetail({ id, onBack, onEdit, say, notice }) {
   const [sig, setSig] = useState(null);
   const [link, setLink] = useState("");
   const [msg, setMsg] = useState(null);
+  const [ask, setAsk] = useState("");
+  const [previewUrl, setPreviewUrl] = useState("");
   const load = useCallback(async () => { const r = await signCall("admin", "detail", { id }); if (r.ok) setD(r); else setMsg({ text: r.error, tone: "stop" }); }, [id]);
   useEffect(() => { load(); }, [load]);
 
@@ -187,7 +189,18 @@ function AgreementDetail({ id, onBack, onEdit, say, notice }) {
     return r;
   };
   const openFile = async (kind) => { const r = await signCall("admin", "download-url", { id, kind }); if (r.ok) window.open(r.url, "_blank", "noopener"); else setMsg({ text: r.error, tone: "stop" }); };
-  const preview = async () => { const r = await signCall("admin", "preview-pdf", { id }, { raw: true }); if (r.ok) window.open(URL.createObjectURL(r.blob), "_blank", "noopener"); else setMsg({ text: r.error, tone: "stop" }); };
+  const preview = async () => {
+    // Open the tab inside the click (so pop-up blockers allow it), then point it at the PDF once it is ready.
+    const tab = window.open("", "_blank");
+    setBusy("preview"); setMsg(null);
+    const r = await signCall("admin", "preview-pdf", { id }, { raw: true });
+    setBusy("");
+    if (!r.ok) { tab?.close(); setMsg({ text: r.error || "The preview could not be created.", tone: "stop" }); return; }
+    const url = URL.createObjectURL(r.blob);
+    setPreviewUrl(url);
+    if (tab) tab.location.href = url; else setMsg({ text: "Your browser blocked the new tab. Use the Open preview link below.", tone: "wait" });
+  };
+  const run = async (action, body, ok) => { setAsk(""); return act(action, body, ok); };
 
   if (!d) return <><button type="button" className="d-btn is-sm" onClick={onBack}>Back</button><p>{msg?.text || "Loading…"}</p></>;
   const a = d.agreement;
@@ -197,16 +210,20 @@ function AgreementDetail({ id, onBack, onEdit, say, notice }) {
       <div className="d-btn-row"><button type="button" className="d-btn is-sm" onClick={onBack}>← All agreements</button></div>
       <div className="d-page-head"><h2>{a.title}</h2><p>{a.reference} · {a.category === "partner" ? "Partner" : "Client"} · <Pill status={a.status} /></p></div>
       {(msg || notice) && <div className={cx("d-notice", `is-${(msg || notice).tone}`)} role="status">{(msg || notice).text}</div>}
+      {busy && <div className="d-notice is-wait" role="status">Working… please wait.</div>}
+      {previewUrl && <div className="d-notice is-plain"><a href={previewUrl} target="_blank" rel="noreferrer">Open preview</a></div>}
+      {ask === "send" && <div className="d-notice is-wait" role="alertdialog" aria-label="Confirm sending">Send this agreement to <b>{a.recipient_email}</b>? After sending, its text can no longer be changed. <div className="d-btn-row" style={{ marginTop: 8 }}><button type="button" className="d-btn is-sm is-primary" disabled={!!busy} onClick={() => run("send", {}, "Sent for signature.")}>Yes, send it</button><button type="button" className="d-btn is-sm" onClick={() => setAsk("")}>Not yet</button></div></div>}
+      {ask === "cancel" && <div className="d-notice is-stop" role="alertdialog" aria-label="Confirm cancelling">Cancel this agreement? The signing link will stop working. <div className="d-btn-row" style={{ marginTop: 8 }}><button type="button" className="d-btn is-sm is-danger" disabled={!!busy} onClick={() => run("cancel", {}, "Agreement cancelled.")}>Yes, cancel it</button><button type="button" className="d-btn is-sm" onClick={() => setAsk("")}>Keep it</button></div></div>}
       {link && <div className="d-notice is-wait">New signing link (copy it now, it is shown once): <code style={{ wordBreak: "break-all" }}>{link}</code> <button type="button" className="d-btn is-sm" onClick={() => navigator.clipboard?.writeText(link)}><Copy size={14} /> Copy</button></div>}
       {!d.chain.ok && <div className="d-notice is-stop" role="alert">The audit trail failed its integrity check at event {d.chain.brokenAt}. Do not rely on this record.</div>}
       <section className="d-panel"><div className="d-panel-head"><h3>Actions</h3></div><div className="d-panel-body d-btn-row">
         <button type="button" className="d-btn is-sm" onClick={preview}><Eye size={15} /> Preview PDF</button>
         {can.edit && a.source === "template" && <button type="button" className="d-btn is-sm" onClick={() => onEdit(a)}>Edit draft</button>}
-        {can.send && <button type="button" className="d-btn is-sm is-primary" disabled={busy === "send"} onClick={() => confirm(`Send this agreement to ${a.recipient_email}? After sending, its text can no longer be changed.`) && act("send", {}, "Sent for signature.")}><Send size={15} /> Send for signature</button>}
+        {can.send && <button type="button" className="d-btn is-sm is-primary" disabled={!!busy} onClick={() => setAsk("send")}><Send size={15} /> Send for signature</button>}
         {can.resend && <><button type="button" className="d-btn is-sm" onClick={() => act("resend", {}, "Invitation resent with a new link.")}><RefreshCw size={15} /> Resend</button><button type="button" className="d-btn is-sm" onClick={() => act("remind", {}, "Reminder sent.")}>Send reminder</button><button type="button" className="d-btn is-sm" onClick={() => act("copy-link", {}, "New link created. The previous link no longer works.")}><Copy size={15} /> New link</button></>}
         {can.countersign && <button type="button" className="d-btn is-sm is-primary" onClick={() => setSign(true)}><FileSignature size={15} /> Review and countersign</button>}
         {a.status === "completed" && <><button type="button" className="d-btn is-sm" onClick={() => openFile("final")}><Download size={15} /> Signed PDF</button><button type="button" className="d-btn is-sm" onClick={() => openFile("certificate")}><Download size={15} /> Certificate</button></>}
-        {can.cancel && <button type="button" className="d-btn is-sm is-danger" onClick={() => confirm("Cancel this agreement? The signing link will stop working.") && act("cancel", {}, "Agreement cancelled.")}><Ban size={15} /> Cancel</button>}
+        {can.cancel && <button type="button" className="d-btn is-sm is-danger" disabled={!!busy} onClick={() => setAsk("cancel")}><Ban size={15} /> Cancel</button>}
         {can.archive && <button type="button" className="d-btn is-sm" onClick={() => act("archive", {}, "Archived.")}><Archive size={15} /> Archive</button>}
         {a.source === "template" && <button type="button" className="d-btn is-sm" onClick={async () => { const r = await act("duplicate", {}, "A copy was created as a draft."); if (r.ok) onEdit(r.agreement); }}>Duplicate</button>}
       </div></section>
