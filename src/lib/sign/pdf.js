@@ -317,7 +317,10 @@ export async function renderAgreementPdf({ content, reference, parties, signatur
 
   content.sections.forEach((section, index) => {
     const first = section.blocks?.[0];
-    if (first?.t === "p") w.ensure(46 + Math.min(w.measureParagraph(first.text), 12 * 14.2));
+    const second = section.blocks?.[1];
+    const tableNext = ["table", "kv", "computed"].includes(second?.t);
+    if (first?.t === "p") w.ensure(46 + Math.min(w.measureParagraph(first.text), 12 * 14.2) + (tableNext ? 130 : 0));
+    else if (["table", "kv", "computed"].includes(first?.t)) w.ensure(176);
     w.heading(index + 1, section.title);
     for (const block of section.blocks) {
       if (block.t === "p") w.paragraph(block.text);

@@ -279,3 +279,14 @@ test("signing needs a full name; the live preview shows the signature page witho
   assert.equal(signer.signed_at ?? null, null, "a preview must not record a signature");
   assert.ok((await wf.signAsRecipient(raw, session, { typedName: "Jane Doe", signature: { method: "draw", dataUrl: PNG }, consent: true })).ok);
 });
+
+test("partner agreement: official lead email only, returning-client rules, client terms and an itemized statement", async () => {
+  const { wf } = setup();
+  const d = await wf.createDraft({ kind: "partner_sales", inputs: { ...PARTNER, lead_email: "someone@gmail.com", tier_25: "yes", top_tier: "yes" } });
+  assert.ok(d.ok, d.message);
+  const txt = JSON.stringify(d.agreement.content);
+  assert.ok(!txt.includes("gmail"), "lead email is always the official address");
+  assert.ok(txt.includes("info@milink.ca") && txt.includes("one business day"));
+  for (const phrase of ["never increase the cumulative client count", "current qualified rate", "domain renewals", "50% of the website price is paid upfront", "Extended instalment plans are not offered", "about CAD $100 per year", "Net project profit", "Final commission payment", "never deducted twice", "No commission is paid in part on deposits", "15 calendar days", "90"]) assert.ok(txt.includes(phrase), phrase);
+  for (const pct of ["15%", "20%", "25%", "30%"]) assert.ok(txt.includes(pct), pct);
+});

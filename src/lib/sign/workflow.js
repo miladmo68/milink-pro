@@ -85,7 +85,7 @@ export function createWorkflow({ store, mailer, appUrl = BUSINESS.url, now = () 
   function deriveFor(kind, inputs, settings) {
     const def = KINDS[kind];
     if (!def) return { errors: ["Unknown agreement type."] };
-    const { vars, errors, quote } = def.derive(inputs, { business: { ...BUSINESS, name: settings.legal_entity, cardExtraPercent: settings.card_extra_percent } });
+    const { vars, errors, quote } = def.derive(inputs, { business: { ...BUSINESS, name: settings.legal_entity, cardExtraPercent: settings.card_extra_percent, initialPercent: settings.initial_percent, hostingCents: settings.hosting_default_cents } });
     if (errors?.length) return { errors };
     const rendered = renderTemplate(def.body, vars, def.computed);
     if (rendered.missing?.length) return { errors: [`Missing details: ${rendered.missing.join(", ")}`] };

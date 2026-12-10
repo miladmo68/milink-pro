@@ -58,8 +58,7 @@ export const PARTNER_VARIABLES = [
   { key: "payment_method_other", label: "Other payment method details", type: "text", group: "Payment" },
   { key: "payment_days", label: "Days to pay after conditions are met", type: "number", default: "15", group: "Payment" },
   { key: "fees_payer", label: "Who pays transfer / currency fees", type: "select", options: Object.entries(PARTNER_FEES_PAYER).map(([value, label]) => ({ value, label })), default: "partner", group: "Payment" },
-  { key: "lead_email", label: "Lead registration email", type: "email", default: "info@milink.ca", group: "Leads" },
-  { key: "lead_response_days", label: "Business days for Milink to accept or reject a lead", type: "number", default: "5", group: "Leads" },
+  { key: "lead_response_days", label: "Business days Milink aims to confirm a lead within", type: "number", default: "1", group: "Leads" },
   { key: "notice_days", label: "Termination notice (calendar days)", type: "number", default: "7", group: "Termination" },
   { key: "tail_days", label: "Days after termination that registered leads still qualify", type: "number", default: "90", group: "Termination" },
   { key: "returning_clients", label: "Returning clients can qualify for commission on new projects", type: "select", options: [{ value: "yes", label: "Yes" }, { value: "no", label: "No" }], default: "yes", group: "Commission" },
@@ -157,8 +156,12 @@ export function derivePartnerVars(inputs = {}, { business = {} } = {}) {
     payment_days: String(payDays),
     notice_days: String(num(inputs.notice_days, 7)),
     tail_days: String(num(inputs.tail_days, 90)),
-    lead_email: String(inputs.lead_email || business.email || "info@milink.ca").trim(),
-    lead_days: String(num(inputs.lead_response_days, 5)),
+    // Official address only: never a personal inbox.
+    lead_email: business.email || "info@milink.ca",
+    lead_days_text: num(inputs.lead_response_days, 1) === 1 ? "one business day" : `${num(inputs.lead_response_days, 1)} business days`,
+    deposit_pct: String(num(business.initialPercent, 50)),
+    balance_pct: String(100 - num(business.initialPercent, 50)),
+    hosting_text: `CAD ${formatCents(num(business.hostingCents, 10000), { currency: false }).replace(/\.00$/, "")}`,
     method_text: methodText,
     fees_text: feesText,
     basis_net: basis === "net_profit",
@@ -236,20 +239,36 @@ export const partnerTemplateBody = {
       ],
     },
     {
+      id: "support",
+      title: "Sales support and client contact",
+      blocks: [
+        { t: "p", text: "Milink provides reasonable technical support, approved marketing materials, service descriptions, project updates and help preparing customized quotations. Partner remains the client's primary contact throughout the sales and project process and collects the client's requirements, logos, images, content and other materials needed for the project. Milink keeps final authority over pricing, project scope, contracts, payments and technical delivery." },
+      ],
+    },
+    {
+      id: "client_terms",
+      title: "Client prices and payment terms",
+      blocks: [
+        { t: "p", text: "Partner presents Milink's standard client terms accurately:" },
+        { t: "ul", items: ["{{deposit_pct}}% of the website price is paid upfront, before the project starts.", "The remaining {{balance_pct}}% is paid when the project is complete, before final delivery.", "Extended instalment plans are not offered.", "Hosting and domain registration are separate from the website price: about {{hosting_text}} per year for a standard website, depending on its requirements.", "Partner must tell the client about these hosting and domain costs before the sale is closed."] },
+      ],
+    },
+    {
       id: "leads",
       title: "Lead registration and attribution",
       blocks: [
-        { t: "p", text: "Before substantive sales activity or introduction, Partner submits the prospect's business name, contact details, source, date and opportunity to {{lead_email}} or a shared tracker approved by Milink. Milink confirms acceptance or rejection in writing, normally within {{lead_days}} business days. Existing clients, active leads already recorded, duplicate referrals and unapproved leads are excluded unless agreed otherwise in writing. The first valid accepted referral receives attribution; any shared credit must be agreed in writing before contracting. Milink will maintain a record accessible to Partner for its own leads." },
+        { t: "p", text: "Before substantive sales activity or introduction, Partner submits the prospect's business name, contact details, source, date and opportunity to {{lead_email}} or a shared tracker approved by Milink. Milink aims to confirm acceptance or rejection in writing within {{lead_days_text}}. Existing Milink clients, active leads already recorded, duplicate referrals and unapproved leads are excluded unless Milink approves them in writing (see Returning clients in the Commission section). The first valid accepted referral receives attribution; any shared credit must be agreed in writing before contracting. Milink will maintain a record accessible to Partner for its own leads." },
       ],
     },
     {
       id: "commission",
       title: "Commission",
       blocks: [
-        { t: "p", text: "Commission is earned on the initial contract of each distinct, accepted new client sourced by Partner, signed by Milink and the client, and for which the first cleared client payment has been received. Clients are counted cumulatively from the effective date, not monthly. The applicable rate is fixed at qualification and applies to that initial contract only; a later change in rate is not retroactive." },
+        { t: "p", text: "Commission is earned on each distinct, accepted new client sourced by Partner, once the client's initial contract is signed by Milink and the client and the first client payment has cleared. Only distinct, qualifying new clients count toward the cumulative client count that sets Partner's rate. Clients are counted cumulatively from the effective date, not monthly. A contract's rate is fixed when it qualifies; a later change in rate is not retroactive." },
         { t: "computed", id: "commission_tiers" },
-        { t: "p", text: "There is no commission cap. Hosting, domain and other recurring renewals do not earn commission. Ongoing retainers, later contracts and additional work are excluded unless separately agreed in writing. Fully cancelled or refunded contracts do not count toward future tier qualification; this does not retroactively change rates of other qualified contracts." },
-        { t: "p", text: "New projects that Partner actively secures for a returning Milink client may qualify for commission if Milink accepts the lead in writing under the lead-registration section.", if: "returning" },
+        { t: "p", text: "There is no commission cap. Additional projects from an existing client never increase the cumulative client count. Automatic renewals, hosting, domain renewals and existing recurring maintenance services do not earn commission. Fully cancelled or refunded contracts do not count toward the client count; this does not retroactively change the rates of other qualified contracts." },
+        { t: "p", text: "**Returning clients:** a new project that Partner actively secures for an existing Milink client qualifies for commission once Milink approves it in writing. Its rate is Partner's current qualified rate at the time that project qualifies. It does not count as a new client.", if: "returning" },
+        { t: "p", text: "**Returning clients:** additional projects for existing Milink clients do not earn commission unless Milink agrees otherwise in writing.", ifNot: "returning" },
       ],
     },
     {
@@ -258,7 +277,11 @@ export const partnerTemplateBody = {
       blocks: [
         { t: "p", text: "**Commissionable net profit** = cleared client payments for the initial contract, excluding sales taxes, less refunds, chargebacks and documented direct project costs (e.g., project-specific hosting, licences, payment processing, subcontractors and agreed direct delivery labour). General overhead, income tax, and the sales commission itself are not deducted. Milink will disclose the estimated cost basis before a contract is finalized and provide an actual calculation with payment. Negative or zero profit yields no commission.", if: "basis_net" },
         { t: "p", text: "**Commissionable amount** = cleared client payments for the initial contract, excluding sales taxes, less refunds and chargebacks. Milink will provide an actual calculation with each payment.", if: "basis_gross" },
-        { t: "p", text: "All calculations are in Canadian dollars (CAD). Commission becomes payable after the project is complete, the client's full payment has cleared and the final project figures can be determined. Milink pays within **{{payment_days}} calendar days** after those conditions are met, subject to receipt of a valid invoice if required, and provides a statement showing receipts, deductions, rate and commission. Refunds or chargebacks may reduce unpaid commission or be offset against future commission, with an itemized statement. The Partner may question a commission statement in writing within 30 days of receiving it; after that the statement is treated as accepted. Statutory withholding, if required, will be documented." },
+        { t: "p", text: "All calculations are in Canadian dollars (CAD). Commission becomes payable after the project is complete, the client's full payment has cleared and the final project figures can be determined. Milink pays within **{{payment_days}} calendar days** after those conditions are met, subject to receipt of a valid invoice if required. No commission is paid in part on deposits or partial payments." },
+        { t: "p", text: "Each payment comes with an itemized commission statement showing:" },
+        { t: "ul", items: ["Project revenue (cleared client payments, excluding sales taxes)", "Direct project expenses", "Net project profit", "Applicable commission percentage", "Gross commission", "Applicable payment fees", "Final commission payment"], if: "basis_net" },
+        { t: "ul", items: ["Project revenue (cleared client payments, excluding sales taxes)", "Refunds and chargebacks, if any", "Applicable commission percentage", "Gross commission", "Applicable payment fees", "Final commission payment"], if: "basis_gross" },
+        { t: "p", text: "Client payment-processing fees are counted once, as a direct project expense. Fees for sending the commission to Partner are deducted once, as payment fees. The same expense or fee is never deducted twice. Refunds or chargebacks may reduce unpaid commission or be offset against future commission, shown on an itemized statement. The Partner may question a commission statement in writing within 30 days of receiving it; after that the statement is treated as accepted. Statutory withholding, if required, will be documented." },
         { t: "p", text: "**Payment method:** {{method_text}} Alternative payment methods may be used upon mutual agreement in writing." },
         { t: "p", text: "{{fees_text}}" },
       ],
