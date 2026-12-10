@@ -8,7 +8,7 @@ export const BUSINESS = {
   url: "https://milink.ca",
   email: "info@milink.ca",
   // Where clients send Interac e-Transfers (shown on the portal Payments page).
-  eTransferEmail: "miladmo68@gmail.com",
+  eTransferEmail: "info@milink.ca",
   // Card payments add this percent on top of the price; e-Transfer pays the price only (owner's decision).
   // The line is called "HST (13%)" once hstNumber is set, "Card fee (13%)" until then. 0 turns it off.
   cardExtraPercent: 13,

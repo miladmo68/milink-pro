@@ -236,3 +236,14 @@ test("delete: only unused or finished agreements; signed ones need the number ty
   assert.equal((await ctx2.wf.dashboard()).completed, 0);
   assert.equal((await ctx2.wf.listForMember("any", "jane@example.com")).length, 0);
 });
+
+test("no personal email address appears in contracts or in any email; mail is sent from info@milink.ca", async () => {
+  const ctx = setup();
+  const { id, raw, session } = await toSigned(ctx);
+  await ctx.wf.signAsRecipient(raw, session, { typedName: "Jane Doe", consent: true });
+  await ctx.wf.countersign(id, { actor: { id: "a" }, name: "Milink Digital Agency" });
+  const partner = await ctx.wf.createDraft({ kind: "partner_sales", inputs: PARTNER });
+  const everything = JSON.stringify([ctx.sent.map((m) => [m.subject, m.text, m.html, m.fromEmail]), (await ctx.store.get("sign_agreements", id)).content, partner.agreement.content]);
+  assert.ok(!/miladmo68|miladmhd89|milinkagency|miladweb\.com|@gmail\./i.test(everything), "a personal address leaked");
+  assert.ok(ctx.sent.length >= 5 && ctx.sent.every((m) => m.fromEmail === "info@milink.ca"));
+});

@@ -57,7 +57,7 @@ export function createWorkflow({ store, mailer, appUrl = BUSINESS.url, now = () 
   }
   async function deliver(row, built, attachments, settings) {
     try {
-      await mailer.send({ to: row.to_email, subject: built.subject, html: built.html, text: built.text, fromName: settings.display_name, attachments: attachments.map((a) => ({ filename: a.filename, content: Buffer.from(a.bytes), contentType: "application/pdf" })) });
+      await mailer.send({ to: row.to_email, subject: built.subject, html: built.html, text: built.text, fromName: settings.display_name, fromEmail: settings.milink_email, attachments: attachments.map((a) => ({ filename: a.filename, content: Buffer.from(a.bytes), contentType: "application/pdf" })) });
       await store.update("sign_email_log", row.id, { status: "sent", attempts: (row.attempts || 0) + 1, sent_at: iso(), last_error: null });
       return { ok: true };
     } catch (error) {
