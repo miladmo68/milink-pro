@@ -208,3 +208,31 @@ test("signing links work for 7 days and stop working after that", async () => {
   assert.equal((await wf.sweep()).expired, 1);
   assert.equal((await store.get("sign_agreements", d.agreement.id)).status, "expired");
 });
+
+test("delete: only unused or finished agreements; signed ones need the number typed; deleted ones disappear", async () => {
+  const ctx = setup();
+  const { wf, store } = ctx;
+  // an agreement that is out for signature cannot be deleted until it is cancelled
+  const { id, raw } = await toSigned(ctx);
+  assert.equal((await wf.remove(id, { label: "Admin" })).code, "invalid_state");
+  assert.ok((await wf.cancel(id, { label: "Admin" })).ok);
+  assert.ok((await wf.remove(id, { label: "Admin" })).ok);
+  assert.equal((await wf.list({})).some((r) => r.id === id), false);
+  assert.equal(await wf.detail(id), null);
+  assert.equal((await wf.resolveToken(raw)).ok, false);
+  assert.equal((await wf.remove(id, { label: "Admin" })).code, "not_found");
+  assert.ok((await store.get("sign_agreements", id)).deleted_at, "the record is kept, just hidden");
+  // a draft can be deleted straight away
+  const d = await wf.createDraft({ kind: "client_website", inputs: CLIENT });
+  assert.ok((await wf.remove(d.agreement.id, { label: "Admin" })).ok);
+  // a signed agreement needs the reference typed
+  const ctx2 = setup();
+  const t = await toSigned(ctx2);
+  await ctx2.wf.signAsRecipient(t.raw, t.session, { typedName: "Jane Doe", consent: true });
+  await ctx2.wf.countersign(t.id, { actor: { id: "a" }, name: "Milink Digital Agency" });
+  assert.equal((await ctx2.wf.remove(t.id, { label: "Admin" })).code, "confirm_required");
+  const ref = (await ctx2.store.get("sign_agreements", t.id)).reference.toLowerCase();
+  assert.ok((await ctx2.wf.remove(t.id, { label: "Admin" }, { confirmReference: ` ${ref} ` })).ok);
+  assert.equal((await ctx2.wf.dashboard()).completed, 0);
+  assert.equal((await ctx2.wf.listForMember("any", "jane@example.com")).length, 0);
+});

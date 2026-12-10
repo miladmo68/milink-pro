@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Archive, Ban, Check, Copy, Download, Eye, FilePlus2, FileSignature, RefreshCw, Search, Send, Settings, ShieldCheck, Upload } from "lucide-react";
+import { Archive, Ban, Check, Copy, Download, Eye, FilePlus2, FileSignature, RefreshCw, Search, Send, Settings, ShieldCheck, Trash2, Upload } from "lucide-react";
 import SignaturePad from "./SignaturePad.jsx";
 import { STATUS, fmtDate, fmtMoney, signCall } from "./signApi.js";
 import "../../styles/sign.css";
@@ -155,7 +155,14 @@ function AgreementForm({ initial, onCancel, onSaved }) {
         </div><div className="d-panel-foot d-foot-actions"><button type="button" className="d-btn" onClick={onCancel}>Cancel</button><button type="button" className="d-btn is-primary" disabled={busy} onClick={saveUpload}>{busy ? "Saving…" : "Save draft"}</button></div></section>
       ) : !cfg ? <p>Loading…</p> : (
         <>
-          {!initial && <label className="d-field"><span>Agreement type</span><select value={kind} onChange={(e) => { setKind(e.target.value); setInputs({}); }}><option value="client_website">Client: website design and development</option><option value="partner_sales">Partner: sales and business development</option></select></label>}
+          {!initial && (
+            <div role="tablist" aria-label="Who is this agreement for?" className="d-chips" style={{ margin: "4px 0 6px" }}>
+              {[["client_website", "Client agreement", "A website project for a customer"], ["partner_sales", "Partner agreement", "A sales partner who refers clients for commission"]].map(([k, label, hint]) => (
+                <button type="button" role="tab" key={k} aria-selected={kind === k} className={cx("d-chip", kind === k && "is-on")} style={{ padding: "10px 16px", fontSize: 15 }} onClick={() => { if (kind !== k) { setKind(k); setInputs({}); } }} title={hint}>{kind === k && <Check size={14} />} {label}</button>
+              ))}
+            </div>
+          )}
+          <p style={{ margin: "0 0 12px", color: "var(--d-muted)" }}>{kind === "client_website" ? "You are creating a CLIENT agreement: a website project for a customer, with plan, price and payment terms." : "You are creating a PARTNER agreement: a sales partner who refers clients to Milink and earns commission."}</p>
           {Object.entries(groups).map(([group, list]) => (
             <section className="d-panel" key={group}>
               <div className="d-panel-head"><div><h3>{group}</h3></div></div>
@@ -177,6 +184,7 @@ function AgreementDetail({ id, onBack, onEdit, say, notice }) {
   const [link, setLink] = useState("");
   const [msg, setMsg] = useState(null);
   const [ask, setAsk] = useState("");
+  const [typed, setTyped] = useState("");
   const [previewUrl, setPreviewUrl] = useState("");
   const load = useCallback(async () => { const r = await signCall("admin", "detail", { id }); if (r.ok) setD(r); else setMsg({ text: r.error, tone: "stop" }); }, [id]);
   useEffect(() => { load(); }, [load]);
@@ -185,7 +193,7 @@ function AgreementDetail({ id, onBack, onEdit, say, notice }) {
     setBusy(action); setMsg(null);
     const r = await signCall("admin", action, { id, ...body });
     setBusy("");
-    if (r.ok) { setMsg({ text: ok, tone: "go" }); if (r.link) setLink(r.link); await load(); } else setMsg({ text: r.error || r.message, tone: "stop" });
+    if (r.ok) { setMsg({ text: ok, tone: "go" }); if (r.link) setLink(r.link); if (action !== "delete") await load(); } else setMsg({ text: r.error || r.message, tone: "stop" });
     return r;
   };
   const openFile = async (kind) => { const r = await signCall("admin", "download-url", { id, kind }); if (r.ok) window.open(r.url, "_blank", "noopener"); else setMsg({ text: r.error, tone: "stop" }); };
@@ -200,11 +208,11 @@ function AgreementDetail({ id, onBack, onEdit, say, notice }) {
     setPreviewUrl(url);
     if (tab) tab.location.href = url; else setMsg({ text: "Your browser blocked the new tab. Use the Open preview link below.", tone: "wait" });
   };
-  const run = async (action, body, ok) => { setAsk(""); return act(action, body, ok); };
+  const run = async (action, body, ok) => { setAsk(""); setTyped(""); return act(action, body, ok); };
 
   if (!d) return <><button type="button" className="d-btn is-sm" onClick={onBack}>Back</button><p>{msg?.text || "Loading…"}</p></>;
   const a = d.agreement;
-  const can = { edit: ["draft", "ready_to_send"].includes(a.status), send: ["draft", "ready_to_send"].includes(a.status), resend: ["sent", "viewed"].includes(a.status), countersign: a.status === "awaiting_milink", cancel: ["draft", "ready_to_send", "sent", "viewed", "awaiting_milink"].includes(a.status), archive: ["completed", "cancelled", "declined", "expired", "draft"].includes(a.status) && !a.archived_at };
+  const can = { edit: ["draft", "ready_to_send"].includes(a.status), send: ["draft", "ready_to_send"].includes(a.status), resend: ["sent", "viewed"].includes(a.status), countersign: a.status === "awaiting_milink", cancel: ["draft", "ready_to_send", "sent", "viewed", "awaiting_milink"].includes(a.status), delete: ["draft", "ready_to_send", "cancelled", "declined", "expired", "completed"].includes(a.status), archive: ["completed", "cancelled", "declined", "expired", "draft"].includes(a.status) && !a.archived_at };
   return (
     <>
       <div className="d-btn-row"><button type="button" className="d-btn is-sm" onClick={onBack}>← All agreements</button></div>
@@ -214,6 +222,7 @@ function AgreementDetail({ id, onBack, onEdit, say, notice }) {
       {previewUrl && <div className="d-notice is-plain"><a href={previewUrl} target="_blank" rel="noreferrer">Open preview</a></div>}
       {ask === "send" && <div className="d-notice is-wait" role="alertdialog" aria-label="Confirm sending">Send this agreement to <b>{a.recipient_email}</b>? After sending, its text can no longer be changed. <div className="d-btn-row" style={{ marginTop: 8 }}><button type="button" className="d-btn is-sm is-primary" disabled={!!busy} onClick={() => run("send", {}, "Sent for signature.")}>Yes, send it</button><button type="button" className="d-btn is-sm" onClick={() => setAsk("")}>Not yet</button></div></div>}
       {ask === "cancel" && <div className="d-notice is-stop" role="alertdialog" aria-label="Confirm cancelling">Cancel this agreement? The signing link will stop working. <div className="d-btn-row" style={{ marginTop: 8 }}><button type="button" className="d-btn is-sm is-danger" disabled={!!busy} onClick={() => run("cancel", {}, "Agreement cancelled.")}>Yes, cancel it</button><button type="button" className="d-btn is-sm" onClick={() => setAsk("")}>Keep it</button></div></div>}
+      {ask === "delete" && <div className="d-notice is-stop" role="alertdialog" aria-label="Confirm deleting"><b>Delete {a.reference}?</b> {a.status === "completed" ? "This agreement is signed. Deleting it removes it from your lists, the portal and every link, and you will not be able to open it again. The people who signed already have their own copy by email. For legal safety, a hidden record is kept in the database." : "It will disappear from your lists and you will not be able to open it again. A hidden record is kept in the database."}{a.status === "completed" && <label style={{ display: "block", marginTop: 8 }}>To confirm, type <b>{a.reference}</b><input className="d-input" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" style={{ marginTop: 4 }} /></label>}<div className="d-btn-row" style={{ marginTop: 8 }}><button type="button" className="d-btn is-sm is-danger" disabled={!!busy || (a.status === "completed" && typed.trim().toUpperCase() !== String(a.reference).toUpperCase())} onClick={async () => { const r = await run("delete", { confirmReference: typed }, "Deleted."); if (r.ok) onBack(); }}>Yes, delete it</button><button type="button" className="d-btn is-sm" onClick={() => { setAsk(""); setTyped(""); }}>Keep it</button></div></div>}
       {link && <div className="d-notice is-wait">New signing link (copy it now, it is shown once): <code style={{ wordBreak: "break-all" }}>{link}</code> <button type="button" className="d-btn is-sm" onClick={() => navigator.clipboard?.writeText(link)}><Copy size={14} /> Copy</button></div>}
       {!d.chain.ok && <div className="d-notice is-stop" role="alert">The audit trail failed its integrity check at event {d.chain.brokenAt}. Do not rely on this record.</div>}
       <section className="d-panel"><div className="d-panel-head"><h3>Actions</h3></div><div className="d-panel-body d-btn-row">
@@ -224,6 +233,7 @@ function AgreementDetail({ id, onBack, onEdit, say, notice }) {
         {can.countersign && <button type="button" className="d-btn is-sm is-primary" onClick={() => setSign(true)}><FileSignature size={15} /> Review and countersign</button>}
         {a.status === "completed" && <><button type="button" className="d-btn is-sm" onClick={() => openFile("final")}><Download size={15} /> Signed PDF</button><button type="button" className="d-btn is-sm" onClick={() => openFile("certificate")}><Download size={15} /> Certificate</button></>}
         {can.cancel && <button type="button" className="d-btn is-sm is-danger" disabled={!!busy} onClick={() => setAsk("cancel")}><Ban size={15} /> Cancel</button>}
+        {can.delete && <button type="button" className="d-btn is-sm is-danger" disabled={!!busy} onClick={() => setAsk("delete")}><Trash2 size={15} /> Delete</button>}
         {can.archive && <button type="button" className="d-btn is-sm" onClick={() => act("archive", {}, "Archived.")}><Archive size={15} /> Archive</button>}
         {a.source === "template" && <button type="button" className="d-btn is-sm" onClick={async () => { const r = await act("duplicate", {}, "A copy was created as a draft."); if (r.ok) onEdit(r.agreement); }}>Duplicate</button>}
       </div></section>

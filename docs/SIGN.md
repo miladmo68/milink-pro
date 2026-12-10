@@ -13,7 +13,7 @@ Built inside the Milink admin dashboard and client portal. No third-party signin
 `src/lib/sign/` (money, tokens, engine, templates, pdf, workflow, stores, emails), `src/app/api/sign/*`, `src/app/sign/[token]`, `src/components/sign/*`, `supabase/milink_sign_v1.sql`, tests in `tests/sign/` (`node --test tests/sign/*.test.mjs`).
 
 ## Setup (not done automatically)
-1. Run `supabase/milink_sign_v1.sql` in Supabase (staging first). It creates `sign_*` tables, RLS, append-only triggers and the private `sign-documents` bucket.
+1. Run `supabase/milink_sign_v1.sql` in Supabase (staging first), then `supabase/milink_sign_v2.sql` (adds the `deleted_at` column used by Delete). It creates `sign_*` tables, RLS, append-only triggers and the private `sign-documents` bucket.
 2. Set `SIGN_TOKEN_PEPPER`, `SUPABASE_SERVICE_ROLE_KEY`, SMTP vars on Vercel.
 3. Reminders, expiry and email retries run from the existing daily cron (`/api/notifications/send-digests`).
 

@@ -41,6 +41,7 @@ export async function POST(request, { params }) {
       case "remind": { const r = await wf.remind(String(body.id), actor); return json(r, statusOf(r)); }
       case "copy-link": { const r = await wf.copyLink(String(body.id), actor); return json(r, statusOf(r)); }
       case "cancel": { const r = await wf.cancel(String(body.id), actor, body.reason); return json(r, statusOf(r)); }
+      case "delete": { const r = await wf.remove(String(body.id), actor, { confirmReference: body.confirmReference }); return json(r, statusOf(r)); }
       case "archive": { const r = await wf.archive(String(body.id), actor); return json(r, statusOf(r)); }
       case "countersign": { const r = await wf.countersign(String(body.id), { actor, signature: body.signature, name: body.name }); return json(r, statusOf(r)); }
       case "download-url": { const url = await wf.downloadUrl(String(body.id), body.kind); return url ? json({ ok: true, url }) : json({ error: "That file is not available yet." }, 404); }

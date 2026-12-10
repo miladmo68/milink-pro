@@ -33,6 +33,7 @@ const EVENT_LABELS = {
   expired: "Signing link expired",
   cancelled: "Agreement cancelled",
   archived: "Agreement archived",
+  deleted: "Agreement deleted (hidden)",
   email_failed: "An email could not be delivered",
 };
 const fail = (code, message) => ({ ok: false, code, message });
@@ -217,6 +218,18 @@ export function createWorkflow({ store, mailer, appUrl = BUSINESS.url, now = () 
     return { ok: true, agreement: cancelled };
   }
 
+  const DELETABLE = ["draft", "ready_to_send", "cancelled", "declined", "expired", "completed"];
+  /** "Delete" hides the agreement everywhere. The row, its audit trail and its files stay in the database. */
+  async function remove(id, actor, { confirmReference } = {}) {
+    const a = await store.get("sign_agreements", id);
+    if (!a || a.deleted_at) return fail("not_found", "Agreement not found.");
+    if (!DELETABLE.includes(a.status)) return fail("invalid_state", "This agreement is still out for signature. Cancel it first, then delete it.");
+    if (a.status === "completed" && String(confirmReference || "").trim().toUpperCase() !== String(a.reference).toUpperCase()) return fail("confirm_required", `Type the agreement number (${a.reference}) to delete a signed agreement.`);
+    await event(id, "deleted", "admin", actor?.label || "Admin", { status_at_deletion: a.status });
+    await store.update("sign_agreements", id, { deleted_at: iso() }, {});
+    return { ok: true };
+  }
+
   async function archive(id, actor) {
     const a = await store.get("sign_agreements", id);
     if (!a) return fail("not_found", "Agreement not found.");
@@ -233,7 +246,7 @@ export function createWorkflow({ store, mailer, appUrl = BUSINESS.url, now = () 
     if (!tokenRow || tokenRow.revoked_at) return GENERIC;
     const agreement = await store.get("sign_agreements", tokenRow.agreement_id);
     const signer = await store.get("sign_signers", tokenRow.signer_id);
-    if (!agreement || !signer) return GENERIC;
+    if (!agreement || !signer || agreement.deleted_at) return GENERIC;
     if (agreement.status === "cancelled") return fail("cancelled", "This agreement was cancelled by Milink.");
     if (agreement.status === "declined") return fail("declined", "This agreement was declined.");
     if (agreement.status === "expired" || new Date(tokenRow.expires_at) < now()) return fail("expired", "This signing link has expired. Please ask Milink for a new one.");
@@ -486,7 +499,7 @@ export function createWorkflow({ store, mailer, appUrl = BUSINESS.url, now = () 
     if (category) where.category = category;
     if (status) where.status = status;
     let rows = await store.list("sign_agreements", where);
-    rows = rows.filter((r) => (archived ? Boolean(r.archived_at) : !r.archived_at));
+    rows = rows.filter((r) => !r.deleted_at && (archived ? Boolean(r.archived_at) : !r.archived_at));
     if (search) {
       const q = String(search).toLowerCase();
       rows = rows.filter((r) => [r.reference, r.title, r.recipient_name, r.recipient_email, r.company_name].some((v) => String(v || "").toLowerCase().includes(q)));
@@ -496,7 +509,7 @@ export function createWorkflow({ store, mailer, appUrl = BUSINESS.url, now = () 
 
   async function detail(id) {
     const agreement = await store.get("sign_agreements", id);
-    if (!agreement) return null;
+    if (!agreement || agreement.deleted_at) return null;
     return {
       agreement,
       signers: (await store.list("sign_signers", { agreement_id: id })).map(({ ip, user_agent, ...s }) => s),
@@ -507,7 +520,7 @@ export function createWorkflow({ store, mailer, appUrl = BUSINESS.url, now = () 
   }
 
   async function dashboard() {
-    const all = (await store.list("sign_agreements", {})).filter((r) => !r.archived_at);
+    const all = (await store.list("sign_agreements", {})).filter((r) => !r.archived_at && !r.deleted_at);
     const count = (...s) => all.filter((r) => s.includes(r.status)).length;
     return { drafts: count("draft", "ready_to_send"), awaitingRecipient: count("sent", "viewed"), awaitingMilink: count("awaiting_milink"), completed: count("completed"), declined: count("declined"), expired: count("expired"), cancelled: count("cancelled"), total: all.length, needsAttention: count("awaiting_milink", "declined", "expired") };
   }
@@ -538,12 +551,12 @@ export function createWorkflow({ store, mailer, appUrl = BUSINESS.url, now = () 
   async function listForMember(userId, email) {
     const rows = await store.list("sign_agreements", {});
     return rows
-      .filter((r) => r.status !== "draft" && r.status !== "ready_to_send" && !r.archived_at && (r.client_id === userId || String(r.recipient_email).toLowerCase() === String(email).toLowerCase()))
+      .filter((r) => r.status !== "draft" && r.status !== "ready_to_send" && !r.archived_at && !r.deleted_at && (r.client_id === userId || String(r.recipient_email).toLowerCase() === String(email).toLowerCase()))
       .map(({ content, variables, ...r }) => r);
   }
   async function ownedBy(userId, email, id) {
     const a = await store.get("sign_agreements", id);
-    if (!a || a.status === "draft") return null;
+    if (!a || a.status === "draft" || a.deleted_at) return null;
     return a.client_id === userId || String(a.recipient_email).toLowerCase() === String(email).toLowerCase() ? a : null;
   }
   async function memberLink(userId, email, id) {
@@ -557,5 +570,5 @@ export function createWorkflow({ store, mailer, appUrl = BUSINESS.url, now = () 
     return downloadUrl(id, kind === "certificate" ? "certificate" : "final");
   }
 
-  return { createDraft, updateDraft, createFromUpload, duplicate, send, resend, remind, copyLink, cancel, archive, resolveToken, publicInfo, requestOtp, verifyOtp, getDocument, signAsRecipient, decline, countersign, finalize, sweep, retryFailedEmails, list, detail, dashboard, downloadUrl, previewPdf, verifyPdf, listForMember, memberLink, memberDownload, EVENT_LABELS };
+  return { createDraft, updateDraft, createFromUpload, duplicate, send, resend, remind, copyLink, cancel, archive, remove, resolveToken, publicInfo, requestOtp, verifyOtp, getDocument, signAsRecipient, decline, countersign, finalize, sweep, retryFailedEmails, list, detail, dashboard, downloadUrl, previewPdf, verifyPdf, listForMember, memberLink, memberDownload, EVENT_LABELS };
 }
