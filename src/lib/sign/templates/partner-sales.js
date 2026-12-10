@@ -218,7 +218,7 @@ export const partnerComputed = {
 
 export const partnerTemplateBody = {
   kind: "partner_sales",
-  version: "partner-2026-12-10b",
+  version: "partner-2026-12-10c",
   title: "Sales & Business Development Partner Agreement",
   subtitle: "Independent contractor arrangement | Effective {{effective_long}}",
   variables: PARTNER_VARIABLES,
@@ -275,10 +275,13 @@ export const partnerTemplateBody = {
       id: "commission",
       title: "Commission",
       blocks: [
-        { t: "p", text: "Commission is earned on each distinct, accepted new client sourced by Partner, once the client's initial contract is signed by Milink and the client and the first client payment has cleared. Only distinct, qualifying new clients count toward the cumulative client count that sets Partner's rate. Clients are counted cumulatively from the effective date, not monthly. A contract's rate is fixed when it qualifies; a later change in rate is not retroactive." },
+        { t: "p", text: "A distinct, accepted new client qualifies toward the Partner's cumulative commission tier once the client's initial contract has been signed by both Milink and the client, and the first client payment has cleared." },
+        { t: "p", text: "This qualification determines the applicable commission rate only and does not establish an entitlement to immediate commission payment." },
+        { t: "p", text: "Commission is earned and becomes payable only when all conditions specified in Section 8 have been satisfied, including full project completion, receipt of the client's full cleared payment, and determination of the final commissionable net profit." },
+        { t: "p", text: "Only distinct, qualifying new clients count toward the cumulative client count that sets Partner's rate. Clients are counted cumulatively from the effective date, not monthly. A project's rate is fixed when it qualifies; a later change in rate is not retroactive." },
         { t: "computed", id: "commission_tiers" },
         { t: "p", text: "There is no commission cap. Additional projects from an existing client never increase the cumulative client count. Automatic renewals, hosting, domain renewals and existing recurring maintenance services do not earn commission. Fully cancelled or refunded contracts do not count toward the client count; this does not retroactively change the rates of other qualified contracts." },
-        { t: "p", text: "**Returning clients:** a new project that Partner actively secures for an existing Milink client qualifies for commission once Milink approves it in writing. Its rate is Partner's current qualified rate at the time that project qualifies. It does not count as a new client.", if: "returning" },
+        { t: "p", text: "**Returning clients:** a new project that Partner actively secures for an existing Milink client becomes eligible for commission once Milink approves it in writing. Its rate is Partner's current qualified rate at the time that project qualifies, and the commission is earned and payable only under Section 8. It does not count as a new client.", if: "returning" },
         { t: "p", text: "**Returning clients:** additional projects for existing Milink clients do not earn commission unless Milink agrees otherwise in writing.", ifNot: "returning" },
       ],
     },
@@ -336,8 +339,8 @@ export const partnerTemplateBody = {
       id: "ending",
       title: "Ending the agreement",
       blocks: [
-        { t: "p", text: "Either party may end this agreement with {{notice_days}} calendar days' written notice by email. Either may terminate immediately for material breach, fraud, unlawful conduct or serious misuse of confidential information or brand. No new outreach is authorized after termination or expiry. Earned commissions remain payable under this agreement." },
-        { t: "p", text: "Only leads that were officially registered and approved by Milink before termination or expiry, and that become qualifying clients within **{{tail_days}} calendar days** afterward, remain eligible for commission at the applicable cumulative tier, unless the specific referral was fraudulent or unlawful. After that period no further commission is owed for registered leads that have not qualified." },
+        { t: "p", text: "Either party may end this agreement with {{notice_days}} calendar days' written notice by email. Either may terminate immediately for material breach, fraud, unlawful conduct or serious misuse of confidential information or brand. No new outreach is authorized after termination or expiry. Commission already earned under Section 8 remains payable under this agreement." },
+        { t: "p", text: "Only leads that were officially registered and approved by Milink before termination or expiry, and that become qualifying clients within **{{tail_days}} calendar days** afterward, remain eligible for commission at the applicable cumulative tier, earned and payable only under Section 8, unless the specific referral was fraudulent or unlawful. After that period no further commission is owed for registered leads that have not qualified." },
       ],
     },
     {

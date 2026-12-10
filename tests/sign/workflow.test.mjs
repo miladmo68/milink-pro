@@ -340,7 +340,7 @@ test("partner: taxes excluded, 14-day lead protection, cancellations and refunds
   const d = await wf.createDraft({ kind: "partner_sales", inputs: PARTNER });
   const t = JSON.stringify(d.agreement.content);
   for (const phrase of ["Sales taxes are not revenue", "CAD $1,130", "CAD $1,000 is the revenue used for commission", "is not deducted again", "within **14 calendar days**", "no commission is owed for that project", "non-refundable client deposit that Milink keeps after a cancellation does not earn commission", "recalculated on the eligible net profit", "deducting it from future commission payments", "asking the Partner to repay it", "does not cancel commission legitimately earned", "mandatory applicable law", "7 calendar days"]) assert.ok(t.includes(phrase), phrase);
-  assert.equal(d.agreement.content.template_version, "partner-2026-12-10b");
+  assert.equal(d.agreement.content.template_version, "partner-2026-12-10c");
 });
 
 test("client: non-refundable deposit clause is shown, must be confirmed when signing, and can be switched off", async () => {
@@ -364,4 +364,21 @@ test("client: 50/50 split and hosting are calculated correctly", async () => {
   // 500 + 100 hosting up front, 500 at the end, 1,100 total
   assert.ok(t.includes("600.00") && t.includes("500.00") && t.includes("1,100.00"), "deposit, final and total");
   assert.ok(t.includes("can change with the domain extension and hosting needs"));
+});
+
+test("partner commission: qualification sets the rate only; earning and payment follow Section 8", async () => {
+  const { wf } = setup();
+  for (const extra of [{}, { services_enabled: "yes", services: ["SEO"] }]) {
+    const d = await wf.createDraft({ kind: "partner_sales", inputs: { ...PARTNER, ...extra } });
+    const secs = d.agreement.content.sections;
+    const num = (id) => secs.findIndex((s) => s.id === id) + 1;
+    assert.equal(num("commission"), 7); assert.equal(num("payment"), 8); assert.equal(num("cancellations"), 9);
+    const t = JSON.stringify(secs);
+    assert.ok(t.includes("qualifies toward the Partner's cumulative commission tier once the client's initial contract has been signed by both Milink and the client"));
+    assert.ok(t.includes("determines the applicable commission rate only and does not establish an entitlement to immediate commission payment"));
+    assert.ok(t.includes("Commission is earned and becomes payable only when all conditions specified in Section 8 have been satisfied"));
+    assert.ok(!t.includes("Commission is earned on each"), "old wording removed");
+    assert.ok(!/qualifies for commission once/.test(t), "returning clients no longer read as payable on approval");
+    for (const phrase of ["No commission is paid on deposits, advance payments, incomplete projects or outstanding client balances", "no commission is owed for that project", "**15 calendar days**", "**14 calendar days**", "earned and payable only under Section 8"]) assert.ok(t.includes(phrase), phrase);
+  }
 });
