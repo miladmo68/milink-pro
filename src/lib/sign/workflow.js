@@ -109,7 +109,7 @@ export function createWorkflow({ store, mailer, appUrl = BUSINESS.url, now = () 
       content: d.rendered.content, content_hash: d.rendered.hash, recipient_name: r.name, recipient_email: r.email, company_name: r.company || null,
       project_value_cents: d.quote?.totalCents ?? null, currency: settings.currency, created_by: actor?.id || null, version: 1,
     });
-    await event(agreement.id, "created", "admin", actor?.label || "Admin");
+    await event(agreement.id, "created", "admin", actor?.label || "Admin", { template_version: d.rendered.content.template_version || "" });
     return { ok: true, agreement };
   }
 
@@ -333,6 +333,9 @@ export function createWorkflow({ store, mailer, appUrl = BUSINESS.url, now = () 
   };
   const NAME_MESSAGE = "Please type your full legal name: first and last name.";
 
+  /** Agreements with the non-refundable deposit clause need a separate confirmation from the signer. */
+  const depositTerms = (a) => a?.content?.sections?.find((x) => x.id === "deposit")?.blocks?.[0]?.text || "";
+
   async function currentPdf(a, settings, signatures) {
     const parties = { recipient: { name: a.recipient_name, email: a.recipient_email, title_line: a.company_name || "", heading: a.category === "partner" ? "Partner" : "Client" }, milink: { name: "", title_line: settings.rep_title, email: settings.milink_email } };
     if (a.source === "upload") {
@@ -356,7 +359,7 @@ export function createWorkflow({ store, mailer, appUrl = BUSINESS.url, now = () 
     const pdf = await currentPdf(agreement, settings, await signaturesSoFar(agreement.id));
     const pageCount = (await PDFDocument.load(pdf)).getPageCount();
     const fields = { pageIndex: pageCount - 1, page: SIGNATURE_LAYOUT.page, ...SIGNATURE_LAYOUT.recipient };
-    return { ok: true, fields, title: agreement.title, reference: agreement.reference, content: agreement.content, source: agreement.source, docHash: agreement.content_hash, signerName: signer.name, signerEmail: signer.email, alreadySigned: Boolean(signer.signed_at), pdf };
+    return { ok: true, fields, depositTerms: depositTerms(agreement), title: agreement.title, reference: agreement.reference, content: agreement.content, source: agreement.source, docHash: agreement.content_hash, signerName: signer.name, signerEmail: signer.email, alreadySigned: Boolean(signer.signed_at), pdf };
   }
 
   async function saveSignature(a, role, dataUrl) {
@@ -366,12 +369,13 @@ export function createWorkflow({ store, mailer, appUrl = BUSINESS.url, now = () 
     return { bytes, path: `signatures/${a.id}/${role}.png` };
   }
 
-  async function signAsRecipient(raw, sessionId, { typedName, signature, consent, ip, userAgent }) {
+  async function signAsRecipient(raw, sessionId, { typedName, signature, consent, depositAck, ip, userAgent }) {
     const r = await requireSession(raw, sessionId);
     if (!r.ok) return r;
     const { agreement, signer } = r;
     if (!OPEN.includes(agreement.status)) return fail("already_signed", "This agreement has already been signed.");
     if (consent !== true) return fail("consent", "Please confirm that you agree to sign electronically.");
+    if (depositTerms(agreement) && depositAck !== true) return fail("deposit_ack", "Please confirm the deposit and cancellation terms before signing.");
     const name = String(typedName || "").trim();
     if (!isFullName(name)) return fail("name", NAME_MESSAGE);
     let method = "type";
@@ -385,7 +389,7 @@ export function createWorkflow({ store, mailer, appUrl = BUSINESS.url, now = () 
     if (!signed) return fail("already_signed", "This agreement has already been signed.");
     const moved = await store.update("sign_agreements", agreement.id, { status: "awaiting_milink", recipient_signed_at: signed.signed_at }, { status: OPEN });
     if (!moved) return fail("invalid_state", "This agreement can no longer be signed.");
-    await event(agreement.id, "recipient_signed", "recipient", name, { method });
+    await event(agreement.id, "recipient_signed", "recipient", name, { method, deposit_terms_acknowledged: Boolean(depositTerms(agreement)), template_version: agreement.content?.template_version || "" });
     await mail(moved, "recipient_signed", moved.recipient_email, {}, { dedupe: `recipient_signed:${agreement.id}` });
     const settings = await loadSettings(store);
     for (const to of settings.notify_emails) await mail(moved, "milink_signature_required", to, { recipientName: name }, { dedupe: `needs_milink:${agreement.id}:${to}` });

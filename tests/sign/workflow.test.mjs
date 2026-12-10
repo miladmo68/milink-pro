@@ -42,7 +42,7 @@ test("full flow: client signs, Milink countersigns, final PDF + certificate + em
   const { id, raw, session } = await toSigned(ctx);
   const doc = await wf.getDocument(raw, session);
   assert.ok(doc.ok && doc.pdf.length > 5000);
-  const r = await wf.signAsRecipient(raw, session, { typedName: "Jane Doe", signature: { method: "draw", dataUrl: PNG }, consent: true, ip: "1.2.3.4", userAgent: "test" });
+  const r = await wf.signAsRecipient(raw, session, { typedName: "Jane Doe", signature: { method: "draw", dataUrl: PNG }, consent: true, depositAck: true, ip: "1.2.3.4", userAgent: "test" });
   assert.ok(r.ok, r.message);
   assert.equal((await store.get("sign_agreements", id)).status, "awaiting_milink");
   assert.ok(sent.some((m) => m.to === "jane@example.com" && /You signed/.test(m.subject)));
@@ -68,7 +68,7 @@ test("partner agreement works end to end", async () => {
   const ctx = setup();
   const { id, raw, session } = await toSigned(ctx, PARTNER, "partner_sales");
   const { wf } = ctx;
-  assert.ok((await wf.signAsRecipient(raw, session, { typedName: "Sam Partner", consent: true })).ok);
+  assert.ok((await wf.signAsRecipient(raw, session, { typedName: "Sam Partner", consent: true, depositAck: true })).ok);
   assert.ok((await wf.countersign(id, { actor: { id: "admin-1" }, name: "Milink Digital Agency" })).ok);
   assert.equal((await wf.dashboard()).completed, 1);
 });
@@ -77,11 +77,11 @@ test("signing needs OTP session, consent and a name; double signing is blocked",
   const ctx = setup();
   const { wf } = ctx;
   const { raw, session } = await toSigned(ctx);
-  assert.equal((await wf.signAsRecipient(raw, "forged-session", { typedName: "Jane Doe", consent: true })).code, "unverified");
+  assert.equal((await wf.signAsRecipient(raw, "forged-session", { typedName: "Jane Doe", consent: true, depositAck: true })).code, "unverified");
   assert.equal((await wf.signAsRecipient(raw, session, { typedName: "Jane Doe", consent: false })).code, "consent");
-  assert.equal((await wf.signAsRecipient(raw, session, { typedName: "J", consent: true })).code, "name");
-  assert.equal((await wf.signAsRecipient(raw, session, { typedName: "Jane Doe", signature: { method: "draw", dataUrl: "data:image/png;base64,AAAA" }, consent: true })).code, "signature");
-  const results = await Promise.all([1, 2, 3].map(() => wf.signAsRecipient(raw, session, { typedName: "Jane Doe", consent: true })));
+  assert.equal((await wf.signAsRecipient(raw, session, { typedName: "J", consent: true, depositAck: true })).code, "name");
+  assert.equal((await wf.signAsRecipient(raw, session, { typedName: "Jane Doe", signature: { method: "draw", dataUrl: "data:image/png;base64,AAAA" }, consent: true, depositAck: true })).code, "signature");
+  const results = await Promise.all([1, 2, 3].map(() => wf.signAsRecipient(raw, session, { typedName: "Jane Doe", consent: true, depositAck: true })));
   assert.equal(results.filter((x) => x.ok).length, 1);
 });
 
@@ -166,7 +166,7 @@ test("uploaded PDF flow", async () => {
   const raw = tokenFrom(sent);
   await wf.requestOtp(raw);
   const { session } = await wf.verifyOtp(raw, codeFrom(sent));
-  await wf.signAsRecipient(raw, session, { typedName: "Ann Example", consent: true });
+  await wf.signAsRecipient(raw, session, { typedName: "Ann Example", consent: true, depositAck: true });
   const c = await wf.countersign(up.agreement.id, { actor: { id: "admin-1" } });
   assert.ok(c.ok, c.message);
   const a = await store.get("sign_agreements", up.agreement.id);
@@ -228,7 +228,7 @@ test("delete: only unused or finished agreements; signed ones need the number ty
   // a signed agreement needs the reference typed
   const ctx2 = setup();
   const t = await toSigned(ctx2);
-  await ctx2.wf.signAsRecipient(t.raw, t.session, { typedName: "Jane Doe", consent: true });
+  await ctx2.wf.signAsRecipient(t.raw, t.session, { typedName: "Jane Doe", consent: true, depositAck: true });
   await ctx2.wf.countersign(t.id, { actor: { id: "a" }, name: "Milink Digital Agency" });
   assert.equal((await ctx2.wf.remove(t.id, { label: "Admin" })).code, "confirm_required");
   const ref = (await ctx2.store.get("sign_agreements", t.id)).reference.toLowerCase();
@@ -240,7 +240,7 @@ test("delete: only unused or finished agreements; signed ones need the number ty
 test("no personal email address appears in contracts or in any email; mail is sent from info@milink.ca", async () => {
   const ctx = setup();
   const { id, raw, session } = await toSigned(ctx);
-  await ctx.wf.signAsRecipient(raw, session, { typedName: "Jane Doe", consent: true });
+  await ctx.wf.signAsRecipient(raw, session, { typedName: "Jane Doe", consent: true, depositAck: true });
   await ctx.wf.countersign(id, { actor: { id: "a" }, name: "Milink Digital Agency" });
   const partner = await ctx.wf.createDraft({ kind: "partner_sales", inputs: PARTNER });
   const everything = JSON.stringify([ctx.sent.map((m) => [m.subject, m.text, m.html, m.fromEmail]), (await ctx.store.get("sign_agreements", id)).content, partner.agreement.content]);
@@ -254,7 +254,7 @@ test("Preview PDF shows signatures as they happen and the saved signed copy once
   const { id, raw, session } = await toSigned(ctx);
   const text = async (bytes) => { const { PDFDocument } = await import("pdf-lib"); const doc = await PDFDocument.load(bytes); return doc.getPageCount(); };
   const blank = await wf.previewPdf(id);
-  await wf.signAsRecipient(raw, session, { typedName: "Jane Doe", signature: { method: "draw", dataUrl: PNG }, consent: true });
+  await wf.signAsRecipient(raw, session, { typedName: "Jane Doe", signature: { method: "draw", dataUrl: PNG }, consent: true, depositAck: true });
   const afterRecipient = await wf.previewPdf(id);
   assert.notDeepEqual(Buffer.from(afterRecipient), Buffer.from(blank), "recipient signature must appear in the preview");
   assert.ok(afterRecipient.length > blank.length);
@@ -268,7 +268,7 @@ test("signing needs a full name; the live preview shows the signature page witho
   const ctx = setup();
   const { wf, store } = ctx;
   const { id, raw, session } = await toSigned(ctx);
-  assert.equal((await wf.signAsRecipient(raw, session, { typedName: "Jane", consent: true })).code, "name");
+  assert.equal((await wf.signAsRecipient(raw, session, { typedName: "Jane", consent: true, depositAck: true })).code, "name");
   assert.equal((await wf.signaturePreview(raw, session, { typedName: "Jane" })).code, "name");
   assert.equal((await wf.signaturePreview(raw, "forged", { typedName: "Jane Doe" })).code, "unverified");
   const pv = await wf.signaturePreview(raw, session, { typedName: "Jane Doe", signature: { method: "draw", dataUrl: PNG } });
@@ -277,17 +277,18 @@ test("signing needs a full name; the live preview shows the signature page witho
   assert.equal((await PDFDocument.load(pv.pdf)).getPageCount(), 1, "only the signature page");
   const signer = (await store.list("sign_signers", { agreement_id: id })).find((s) => s.role === "recipient");
   assert.equal(signer.signed_at ?? null, null, "a preview must not record a signature");
-  assert.ok((await wf.signAsRecipient(raw, session, { typedName: "Jane Doe", signature: { method: "draw", dataUrl: PNG }, consent: true })).ok);
+  assert.ok((await wf.signAsRecipient(raw, session, { typedName: "Jane Doe", signature: { method: "draw", dataUrl: PNG }, consent: true, depositAck: true })).ok);
 });
 
-test("partner agreement: official lead email only, returning-client rules, client terms and an itemized statement", async () => {
+test("partner agreement: official lead email only, returning-client rules, client terms and a simple payment confirmation", async () => {
   const { wf } = setup();
   const d = await wf.createDraft({ kind: "partner_sales", inputs: { ...PARTNER, lead_email: "someone@gmail.com", tier_25: "yes", top_tier: "yes" } });
   assert.ok(d.ok, d.message);
   const txt = JSON.stringify(d.agreement.content);
   assert.ok(!txt.includes("gmail"), "lead email is always the official address");
   assert.ok(txt.includes("info@milink.ca") && txt.includes("one business day"));
-  for (const phrase of ["never increase the cumulative client count", "current qualified rate", "domain renewals", "50% of the website price is paid upfront", "Extended instalment plans are not offered", "about CAD $100 per year", "Net project profit", "Final commission payment", "never deducted twice", "No commission is paid in part on deposits", "15 calendar days", "90"]) assert.ok(txt.includes(phrase), phrase);
+  for (const phrase of ["never increase the cumulative client count", "current qualified rate", "domain renewals", "50% of the website price is paid upfront", "Extended instalment plans are not offered", "about CAD $100 per year", "Project reference", "Gross commission amount", "Final commission payment", "No commission is paid on deposits, advance payments, incomplete projects or outstanding client balances", "15 calendar days", "14 calendar days"]) assert.ok(txt.includes(phrase), phrase);
+  assert.ok(!txt.includes("estimated cost basis") && !txt.includes("Direct project expenses\""), "no duty to disclose internal cost records");
   for (const pct of ["15%", "20%", "25%", "30%"]) assert.ok(txt.includes(pct), pct);
 });
 
@@ -319,4 +320,48 @@ test("hosting and domain: one price or separate prices, both in the contract", a
   const t = JSON.stringify(split.agreement.content);
   assert.ok(t.includes("Hosting, first year") && t.includes("80.00") && t.includes("Domain registration, first year") && t.includes("25.00") && t.includes("105.00"));
   assert.ok(t.includes("hosting $80.00 and domain $25.00"));
+});
+
+test("partner: additional services are off by default and appear only when switched on", async () => {
+  const { wf } = setup();
+  const off = await wf.createDraft({ kind: "partner_sales", inputs: PARTNER });
+  const t = JSON.stringify(off.agreement.content);
+  assert.ok(!t.includes("Additional service collaboration") && !t.includes("Separate technical work"));
+  const sections = off.agreement.content.sections.map((x) => x.id);
+  assert.ok(!sections.includes("technical"), "the section is removed, so numbering closes up");
+  const on = await wf.createDraft({ kind: "partner_sales", inputs: { ...PARTNER, services_enabled: "yes", services: ["SEO", "GEO"], services_custom: "Video editing" } });
+  const u = JSON.stringify(on.agreement.content);
+  assert.ok(u.includes("Additional service collaboration") && u.includes("SEO, GEO, Video editing") && u.includes("does not guarantee the Partner any technical projects"));
+  assert.equal((await wf.createDraft({ kind: "partner_sales", inputs: { ...PARTNER, services_enabled: "yes" } })).ok, false, "switched on with nothing picked is rejected");
+});
+
+test("partner: taxes excluded, 14-day lead protection, cancellations and refunds", async () => {
+  const { wf } = setup();
+  const d = await wf.createDraft({ kind: "partner_sales", inputs: PARTNER });
+  const t = JSON.stringify(d.agreement.content);
+  for (const phrase of ["Sales taxes are not revenue", "CAD $1,130", "CAD $1,000 is the revenue used for commission", "is not deducted again", "within **14 calendar days**", "no commission is owed for that project", "non-refundable client deposit that Milink keeps after a cancellation does not earn commission", "recalculated on the eligible net profit", "deducting it from future commission payments", "asking the Partner to repay it", "does not cancel commission legitimately earned", "mandatory applicable law", "7 calendar days"]) assert.ok(t.includes(phrase), phrase);
+  assert.equal(d.agreement.content.template_version, "partner-2026-12-10b");
+});
+
+test("client: non-refundable deposit clause is shown, must be confirmed when signing, and can be switched off", async () => {
+  const ctx = setup();
+  const { wf } = ctx;
+  const { raw, session } = await toSigned(ctx);
+  const doc = await wf.getDocument(raw, session);
+  assert.ok(doc.depositTerms.includes("non-refundable to the extent permitted by applicable law"));
+  assert.ok(doc.depositTerms.includes("does not limit any mandatory statutory cancellation or refund rights"));
+  assert.equal((await wf.signAsRecipient(raw, session, { typedName: "Jane Doe", consent: true })).code, "deposit_ack");
+  assert.ok((await wf.signAsRecipient(raw, session, { typedName: "Jane Doe", consent: true, depositAck: true })).ok);
+  const off = await wf.createDraft({ kind: "client_website", inputs: { ...CLIENT, deposit_nonrefundable: "no" } });
+  const t = JSON.stringify(off.agreement.content);
+  assert.ok(!t.includes("non-refundable to the extent permitted") && t.includes("Cancellation and refunds"));
+});
+
+test("client: 50/50 split and hosting are calculated correctly", async () => {
+  const { wf } = setup();
+  const d = await wf.createDraft({ kind: "client_website", inputs: { ...CLIENT, development_price: "1000", hosting_price: "100", hosting_timing: "initial" } });
+  const t = JSON.stringify(d.agreement.content);
+  // 500 + 100 hosting up front, 500 at the end, 1,100 total
+  assert.ok(t.includes("600.00") && t.includes("500.00") && t.includes("1,100.00"), "deposit, final and total");
+  assert.ok(t.includes("can change with the domain extension and hosting needs"));
 });

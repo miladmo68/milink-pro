@@ -16,6 +16,9 @@ export const PARTNER_FEES_PAYER = {
   milink: "Milink pays transfer fees",
 };
 
+/** Services an admin can allow a partner to deliver alongside sales (optional clause). */
+export const SERVICE_OPTIONS = ["SEO", "AEO", "GEO", "UI/UX Design", "Web Development", "WordPress Development", "E-commerce Development", "Digital Marketing", "Content Creation"];
+
 export const COMMISSION_PRESETS = {
   standard: { label: "Standard: 15% for clients 1-3, then 20% from client 4", tiers: [{ from: 1, to: 3, bps: 1500 }, { from: 4, to: null, bps: 2000 }] },
   flat_15: { label: "Flat 15%", tiers: [{ from: 1, to: null, bps: 1500 }] },
@@ -43,10 +46,10 @@ export function tiersFor(preset = "standard", topTier = false, tier25 = false) {
 }
 
 export const PARTNER_VARIABLES = [
-  { key: "partner_legal_name", label: "Partner's full legal name", type: "text", required: true, group: "Partner" },
+  { key: "partner_legal_name", label: "Authorized representative (full legal name)", type: "text", required: true, group: "Partner" },
   { key: "partner_company", label: "Partner's company name", type: "text", group: "Partner" },
-  { key: "partner_email", label: "Partner's email", type: "email", required: true, group: "Partner" },
-  { key: "partner_rep_title", label: "Partner's title / capacity", type: "text", default: "Authorized representative", group: "Partner" },
+  { key: "partner_email", label: "Verified signing email", type: "email", required: true, group: "Partner" },
+  { key: "partner_rep_title", label: "Representative title", type: "text", default: "Authorized representative", group: "Partner" },
   { key: "effective_date", label: "Effective date", type: "date", required: true, group: "Term" },
   { key: "trial_months", label: "Trial period (months)", type: "number", default: "3", group: "Term" },
   { key: "commission_preset", label: "Commission preset", type: "select", options: [...Object.entries(COMMISSION_PRESETS).map(([value, p]) => ({ value, label: p.label })), { value: "custom", label: "Custom tiers (edit below)" }], default: "standard", group: "Commission" },
@@ -60,7 +63,10 @@ export const PARTNER_VARIABLES = [
   { key: "fees_payer", label: "Who pays transfer / currency fees", type: "select", options: Object.entries(PARTNER_FEES_PAYER).map(([value, label]) => ({ value, label })), default: "partner", group: "Payment" },
   { key: "lead_response_days", label: "Business days Milink aims to confirm a lead within", type: "number", default: "1", group: "Leads" },
   { key: "notice_days", label: "Termination notice (calendar days)", type: "number", default: "7", group: "Termination" },
-  { key: "tail_days", label: "Days after termination that registered leads still qualify", type: "number", default: "90", group: "Termination" },
+  { key: "tail_days", label: "Post-termination lead protection (calendar days)", type: "number", default: "14", group: "Termination", help: "Registered and approved leads that become clients within this many days after the agreement ends still earn commission." },
+  { key: "services_enabled", label: "Enable additional service collaboration", type: "checkbox", default: "no", group: "Additional services", help: "Off by default. When on, the agreement adds a clause that the Partner may also provide the services you pick, under a separate written agreement." },
+  { key: "services", label: "Services the Partner may provide", type: "multiselect", options: SERVICE_OPTIONS.map((label) => ({ value: label, label })), default: [], group: "Additional services", showIf: [{ key: "services_enabled", in: ["yes", "true"] }] },
+  { key: "services_custom", label: "Other / custom services (one per line)", type: "longtext", group: "Additional services", showIf: [{ key: "services_enabled", in: ["yes", "true"] }] },
   { key: "returning_clients", label: "Returning clients can qualify for commission on new projects", type: "select", options: [{ value: "yes", label: "Yes" }, { value: "no", label: "No" }], default: "yes", group: "Commission" },
   { key: "extra_sales", label: "Extra sales responsibilities (optional)", type: "longtext", group: "Additional" },
   { key: "additional_conditions", label: "Additional conditions (optional)", type: "longtext", group: "Additional" },
@@ -107,6 +113,8 @@ const num = (v, d) => {
 
 export function derivePartnerVars(inputs = {}, { business = {} } = {}) {
   const errors = [];
+  const services = isYes(inputs.services_enabled) ? [...[].concat(inputs.services || []).filter((v) => SERVICE_OPTIONS.includes(v)), ...parseLines(inputs.services_custom)] : [];
+  if (isYes(inputs.services_enabled) && !services.length) errors.push("Pick at least one additional service, or turn additional service collaboration off.");
   const custom = inputs.commission_preset === "custom" && Array.isArray(inputs.tiers) && inputs.tiers.length;
   const tiers = custom ? inputs.tiers.map((t) => ({ from: Number(t.from), to: t.to === null || t.to === "" || t.to === undefined ? null : Number(t.to), bps: Math.round(Number(t.bps)) })) : defaultTiers(inputs.commission_preset, isYes(inputs.top_tier), isYes(inputs.tier_25));
   errors.push(...validateTiers(tiers));
@@ -155,7 +163,9 @@ export function derivePartnerVars(inputs = {}, { business = {} } = {}) {
     trial_text: `${trialWords} calendar month${trial === 1 ? "" : "s"}`,
     payment_days: String(payDays),
     notice_days: String(num(inputs.notice_days, 7)),
-    tail_days: String(num(inputs.tail_days, 90)),
+    tail_days: String(num(inputs.tail_days, 14)),
+    has_services: isYes(inputs.services_enabled) && (services.length > 0),
+    services_text: services.join(", "),
     // Official address only: never a personal inbox.
     lead_email: business.email || "info@milink.ca",
     lead_days_text: num(inputs.lead_response_days, 1) === 1 ? "one business day" : `${num(inputs.lead_response_days, 1)} business days`,
@@ -208,6 +218,7 @@ export const partnerComputed = {
 
 export const partnerTemplateBody = {
   kind: "partner_sales",
+  version: "partner-2026-12-10b",
   title: "Sales & Business Development Partner Agreement",
   subtitle: "Independent contractor arrangement | Effective {{effective_long}}",
   variables: PARTNER_VARIABLES,
@@ -275,15 +286,25 @@ export const partnerTemplateBody = {
       id: "payment",
       title: "Calculation and payment",
       blocks: [
-        { t: "p", text: "**Commissionable net profit** = cleared client payments for the initial contract, excluding sales taxes, less refunds, chargebacks and documented direct project costs (e.g., project-specific hosting, licences, payment processing, subcontractors and agreed direct delivery labour). General overhead, income tax, and the sales commission itself are not deducted. Milink will disclose the estimated cost basis before a contract is finalized and provide an actual calculation with payment. Negative or zero profit yields no commission.", if: "basis_net" },
-        { t: "p", text: "**Commissionable amount** = cleared client payments for the initial contract, excluding sales taxes, less refunds and chargebacks. Milink will provide an actual calculation with each payment.", if: "basis_gross" },
-        { t: "p", text: "All calculations are in Canadian dollars (CAD). Commission becomes payable after the project is complete, the client's full payment has cleared and the final project figures can be determined. Milink pays within **{{payment_days}} calendar days** after those conditions are met, subject to receipt of a valid invoice if required. No commission is paid in part on deposits or partial payments." },
-        { t: "p", text: "Each payment comes with an itemized commission statement showing:" },
-        { t: "ul", items: ["Project revenue (cleared client payments, excluding sales taxes)", "Direct project expenses", "Net project profit", "Applicable commission percentage", "Gross commission", "Applicable payment fees", "Final commission payment"], if: "basis_net" },
-        { t: "ul", items: ["Project revenue (cleared client payments, excluding sales taxes)", "Refunds and chargebacks, if any", "Applicable commission percentage", "Gross commission", "Applicable payment fees", "Final commission payment"], if: "basis_gross" },
-        { t: "p", text: "Client payment-processing fees are counted once, as a direct project expense. Fees for sending the commission to Partner are deducted once, as payment fees. The same expense or fee is never deducted twice. Refunds or chargebacks may reduce unpaid commission or be offset against future commission, shown on an itemized statement. The Partner may question a commission statement in writing within 30 days of receiving it; after that the statement is treated as accepted. Statutory withholding, if required, will be documented." },
+        { t: "p", text: "**Commissionable net profit** = cleared client payments for the qualifying project, excluding sales taxes, less refunds, chargebacks and documented direct project costs (e.g., project-specific hosting, licences, payment processing, subcontractors and agreed direct delivery labour). General overhead, income tax, and the sales commission itself are not deducted. Negative or zero profit yields no commission.", if: "basis_net" },
+        { t: "p", text: "**Commissionable amount** = cleared client payments for the qualifying project, excluding sales taxes, less refunds and chargebacks.", if: "basis_gross" },
+        { t: "p", text: "**Sales taxes are not revenue.** GST, HST and any other sales tax that Milink charges a client is collected for the government and is excluded from the amount used to calculate commission. It is left out once, at the start, and is not deducted again later. Example: website development CAD $1,000 plus HST CAD $130 means the client pays CAD $1,130, and CAD $1,000 is the revenue used for commission, before direct project costs." },
+        { t: "p", text: "All calculations are in Canadian dollars (CAD). Commission becomes payable only when all of the following are true: the project is fully completed; the client has paid the full contract amount; all client payments have cleared; and the final commissionable net profit has been determined. No commission is paid on deposits, advance payments, incomplete projects or outstanding client balances. Milink then pays within **{{payment_days}} calendar days**, subject to receipt of a valid invoice if required." },
+        { t: "p", text: "Milink calculates commission accurately and in good faith under this agreement. Each payment comes with a payment confirmation showing:" },
+        { t: "ul", items: ["Project reference", "Applicable commission percentage", "Gross commission amount", "Applicable payment fees", "Final commission payment"] },
+
+        { t: "p", text: "Milink's internal operating expenses, accounting records, supplier agreements and profitability are confidential, and Milink is not required to share them, except where applicable law requires disclosure. Each fee is deducted only once. The Partner may question a payment confirmation in writing within 30 days of receiving it; after that it is treated as accepted. Statutory withholding, if required, will be documented." },
         { t: "p", text: "**Payment method:** {{method_text}} Alternative payment methods may be used upon mutual agreement in writing." },
         { t: "p", text: "{{fees_text}}" },
+      ],
+    },
+    {
+      id: "cancellations",
+      title: "Cancelled projects, refunds and chargebacks",
+      blocks: [
+        { t: "p", text: "If a client cancels a project before it is completed, does not complete payment, or receives a full refund, no commission is owed for that project. A non-refundable client deposit that Milink keeps after a cancellation does not earn commission." },
+        { t: "p", text: "If a completed project later has a partial refund or chargeback, the commission is recalculated on the eligible net profit that remains. If commission was already paid and the matching client payment is later refunded or reversed, Milink may recover the excess by deducting it from future commission payments or, if no future commission is due, by asking the Partner to repay it." },
+        { t: "p", text: "Ending this agreement does not cancel commission legitimately earned on projects that were completed and fully paid. This section applies subject to any mandatory applicable law." },
       ],
     },
     {
@@ -296,9 +317,11 @@ export const partnerTemplateBody = {
     },
     {
       id: "technical",
-      title: "Separate technical work",
+      title: "Additional service collaboration",
+      if: "has_services",
       blocks: [
-        { t: "p", text: "If Partner performs SEO, AEO, GEO or other delivery services, the parties must agree in writing on scope, deliverables, fees, intellectual property and payment terms before work starts. Such fees are separate from the sales commission and are a direct project cost when calculating project net profit." },
+        { t: "p", text: "Besides sales, the Partner may provide these services to Milink projects: **{{services_text}}**." },
+        { t: "p", text: "Each piece of such work needs a separate written agreement covering project scope, deliverables, compensation, delivery deadlines, intellectual property and payment terms before work starts. This compensation is separate from sales commission and counts as a direct project cost when calculating project net profit. This section does not guarantee the Partner any technical projects or additional income." },
       ],
     },
     {
@@ -313,7 +336,8 @@ export const partnerTemplateBody = {
       id: "ending",
       title: "Ending the agreement",
       blocks: [
-        { t: "p", text: "Either party may end this agreement with {{notice_days}} calendar days' written notice by email. Either may terminate immediately for material breach, fraud, unlawful conduct or serious misuse of confidential information or brand. No new outreach is authorized after termination or expiry. Earned commissions remain payable under this agreement. Accepted leads registered before termination or expiry that qualify within {{tail_days}} calendar days afterward remain commissionable at the applicable cumulative tier, except where the specific referral was fraudulent or unlawful. No other post-termination commission is owed unless agreed in writing." },
+        { t: "p", text: "Either party may end this agreement with {{notice_days}} calendar days' written notice by email. Either may terminate immediately for material breach, fraud, unlawful conduct or serious misuse of confidential information or brand. No new outreach is authorized after termination or expiry. Earned commissions remain payable under this agreement." },
+        { t: "p", text: "Only leads that were officially registered and approved by Milink before termination or expiry, and that become qualifying clients within **{{tail_days}} calendar days** afterward, remain eligible for commission at the applicable cumulative tier, unless the specific referral was fraudulent or unlawful. After that period no further commission is owed for registered leads that have not qualified." },
       ],
     },
     {

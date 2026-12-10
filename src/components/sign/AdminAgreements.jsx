@@ -99,6 +99,20 @@ export default function AdminAgreements() {
 function Field({ def, value, onChange }) {
   const common = { value: value ?? "", onChange: (e) => onChange(e.target.value) };
   if (def.type === "longtext") return <label className="d-field"><span>{def.label}</span><textarea rows={3} {...common} />{def.help && <small>{def.help}</small>}</label>;
+  if (def.type === "plan") return (
+    <fieldset className="d-choice ag-plans-field"><legend>{def.label}{def.required && <em>*</em>}</legend>
+      <div className="ag-plans" role="radiogroup" aria-label={def.label}>
+        {def.options.map((o) => (
+          <button type="button" role="radio" key={o.value} aria-checked={value === o.value} className={cx("ag-plan", value === o.value && "is-on")} onClick={() => onChange(o.value)}>
+            <span className="ag-plan-check" aria-hidden="true">{value === o.value && <Check size={13} />}</span>
+            <span className="ag-plan-name">{o.label}</span>
+            <span className="ag-plan-price">{o.priceCents ? fmtMoney(o.priceCents) : "Custom price"}</span>
+          </button>
+        ))}
+      </div>
+      {def.help && <small>{def.help}</small>}
+    </fieldset>
+  );
   if (def.type === "select") return <label className="d-field"><span>{def.label}</span><select {...common}>{def.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>{def.help && <small>{def.help}</small>}</label>;
   if (def.type === "checkbox") return <label className="d-check"><input type="checkbox" checked={value === "yes"} onChange={(e) => onChange(e.target.checked ? "yes" : "no")} /><span><b>{def.label}</b>{def.help && <small style={{ display: "block", opacity: .8 }}>{def.help}</small>}</span></label>;
   if (def.type === "multiselect") { const list = Array.isArray(value) ? value : []; return <fieldset className="d-choice"><legend>{def.label}</legend><div className="d-chips">{def.options.map((o) => <button type="button" key={o.value} className={cx("d-chip", list.includes(o.value) && "is-on")} aria-pressed={list.includes(o.value)} onClick={() => onChange(list.includes(o.value) ? list.filter((v) => v !== o.value) : [...list, o.value])}>{list.includes(o.value) && <Check size={14} />}{o.label}</button>)}</div></fieldset>; }
@@ -124,7 +138,8 @@ function AgreementForm({ initial, onCancel, onSaved }) {
   const value = (d) => (d.key in inputs ? inputs[d.key] : d.default ?? (d.type === "multiselect" ? [] : ""));
   const set = (key, v) => setInputs((cur) => {
     const next = { ...cur, [key]: v };
-    if (key === "package" && cfg?.packages[v]?.priceCents && !cur.development_price) next.development_price = (cfg.packages[v].priceCents / 100).toFixed(2);
+    // Choosing a plan puts its price in the price field; the admin can still edit it afterwards.
+    if (key === "package" && v !== cur.package && cfg?.packages[v]?.priceCents) next.development_price = (cfg.packages[v].priceCents / 100).toFixed(2);
     return next;
   });
   const current = (key) => String(key in inputs ? inputs[key] : defs.find((x) => x.key === key)?.default ?? "");

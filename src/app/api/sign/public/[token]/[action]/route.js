@@ -41,7 +41,7 @@ async function handle(request, { params }) {
       const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
       return json({ ok: true }, 200, { "set-cookie": `${cookieName(token)}=${r.session}; Path=/api/sign/public; HttpOnly; SameSite=Strict; Max-Age=7200${secure}` });
     }
-    if (action === "sign") { const r = await wf.signAsRecipient(token, session, { typedName: body.typedName, signature: body.signature, consent: body.consent === true, ip: clientIp(request), userAgent: request.headers.get("user-agent") }); return json(r, status(r)); }
+    if (action === "sign") { const r = await wf.signAsRecipient(token, session, { typedName: body.typedName, signature: body.signature, consent: body.consent === true, depositAck: body.depositAck === true, ip: clientIp(request), userAgent: request.headers.get("user-agent") }); return json(r, status(r)); }
     if (action === "preview-signature") {
       const r = await wf.signaturePreview(token, session, { typedName: body.typedName, signature: body.signature });
       if (!r.ok) return json(r, status(r));

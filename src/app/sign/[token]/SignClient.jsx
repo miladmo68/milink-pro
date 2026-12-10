@@ -41,6 +41,7 @@ export default function SignClient({ token }) {
   const [last, setLast] = useState("");
   const [sig, setSig] = useState(null);
   const [consent, setConsent] = useState(false);
+  const [depositAck, setDepositAck] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [declining, setDeclining] = useState(false);
@@ -68,7 +69,7 @@ export default function SignClient({ token }) {
     if (r.ok) { setCode(""); await loadDoc(); } else setError(r.message || "That code is not correct.");
   });
   const sign = () => run(async () => {
-    const r = await api(token, "sign", { typedName: name, signature: sig, consent });
+    const r = await api(token, "sign", { typedName: name, signature: sig, consent, depositAck });
     if (r.ok) { setOutcome("signed"); setStep("done"); } else setError(r.message || "Signing failed.");
   });
   const decline = () => run(async () => {
@@ -141,11 +142,18 @@ export default function SignClient({ token }) {
               onSig={setSig}
             />
             <div className="ms-card ms-finish">
+              {doc.depositTerms && (
+                <div className="ms-terms" role="region" aria-label="Deposit and cancellation terms">
+                  <h3>Deposit and cancellation</h3>
+                  <p>{doc.depositTerms}</p>
+                  <label className="ms-check"><input type="checkbox" checked={depositAck} onChange={(e) => setDepositAck(e.target.checked)} /><span>I understand and accept the deposit and cancellation terms above.</span></label>
+                </div>
+              )}
               <label className="ms-check"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /><span>I have read this agreement and agree to it. I agree to sign it electronically, and I understand my electronic signature has the same effect as a handwritten one.</span></label>
               {error && <div className="ms-alert is-error" role="alert">{error}</div>}
               {(!sig || !/\p{L}/u.test(first) || !/\p{L}/u.test(last)) && <p className="ms-hint">Add your name and signature in the yellow boxes on the last page first.</p>}
               <div className="ms-row ms-center">
-                <button type="button" className="ms-btn is-primary ms-big" onClick={sign} disabled={busy || !consent || !sig || !/\p{L}/u.test(first) || !/\p{L}/u.test(last)}>{busy ? "Signing…" : "Finish and sign"}</button>
+                <button type="button" className="ms-btn is-primary ms-big" onClick={sign} disabled={busy || !consent || (doc.depositTerms && !depositAck) || !sig || !/\p{L}/u.test(first) || !/\p{L}/u.test(last)}>{busy ? "Signing…" : "Finish and sign"}</button>
               </div>
               <div className="ms-center"><button type="button" className="ms-link" onClick={() => setDeclining(true)} disabled={busy}>I do not want to sign this agreement</button></div>
               {declining && (

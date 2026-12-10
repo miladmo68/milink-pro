@@ -32,6 +32,7 @@ export function renderTemplate(body, vars, computedBuilders = {}) {
   const sections = [];
   for (const section of body.sections || []) {
     if (section.if && !vars[section.if]) continue;
+    if (section.ifNot && vars[section.ifNot]) continue;
     const blocks = [];
     for (const block of section.blocks || []) {
       if (block.if && !vars[block.if]) continue;
@@ -66,6 +67,7 @@ export function renderTemplate(body, vars, computedBuilders = {}) {
   }
   const content = {
     version: 1,
+    template_version: body.version || "",
     kind: body.kind,
     title: sub(body.title),
     subtitle: body.subtitle ? sub(body.subtitle) : "",

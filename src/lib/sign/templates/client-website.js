@@ -39,7 +39,7 @@ export const CLIENT_VARIABLES = [
   { key: "client_address", label: "Business address (optional)", type: "text", group: "Client" },
   { key: "client_rep_title", label: "Authorized representative title", type: "text", group: "Client" },
   { key: "project_name", label: "Project name", type: "text", required: true, group: "Project" },
-  { key: "package", label: "Selected package", type: "select", options: Object.entries(PACKAGES).map(([value, p]) => ({ value, label: p.label })), required: true, group: "Project" },
+  { key: "package", label: "Plan the client chose", type: "plan", options: Object.entries(PACKAGES).map(([value, p]) => ({ value, label: p.label, priceCents: p.priceCents })), required: true, group: "Project", help: "Picking a plan fills in its price under Price. You can still change the price for this client." },
   { key: "project_description", label: "Project description", type: "longtext", group: "Project" },
   { key: "pages", label: "Number of pages", type: "text", group: "Project" },
   { key: "features", label: "Required features (one per line)", type: "longtext", group: "Project" },
@@ -50,7 +50,7 @@ export const CLIENT_VARIABLES = [
   { key: "revisions", label: "Included revision rounds", type: "text", group: "Project" },
   { key: "notes", label: "Additional notes", type: "longtext", group: "Project" },
   { key: "conditions", label: "Project-specific conditions", type: "longtext", group: "Project" },
-  { key: "development_price", label: "Website price (CAD)", type: "money", required: true, group: "Price" },
+  { key: "development_price", label: "Website price (CAD)", type: "money", required: true, group: "Price", help: "Filled from the chosen plan. Change it if this client gets a different price." },
   { key: "additional_lines", label: "Additional services (one per line: Description | 120.00)", type: "longtext", group: "Price" },
   { key: "discount_type", label: "Discount", type: "select", options: [{ value: "none", label: "No discount" }, { value: "percent", label: "Percentage off (%)" }, { value: "amount", label: "Dollar amount off (CAD)" }], default: "none", group: "Price", help: "Applies to the website price and additional services. Hosting and domain are never discounted." },
   { key: "discount_percent", label: "Discount (%)", type: "number", group: "Price", showIf: { key: "discount_type", in: ["percent"] } },
@@ -58,7 +58,8 @@ export const CLIENT_VARIABLES = [
   { key: "tax_mode", label: "Sales tax", type: "select", options: [{ value: "none", label: "No sales tax (not registered yet)" }, { value: "on_hst", label: "Ontario HST 13%" }, { value: "other", label: "Other rate" }], default: "none", group: "Price", help: "Turn this on once Milink is registered for HST/GST. Tax is added on top of the price after any discount." },
   { key: "tax_percent", label: "Sales tax rate (%)", type: "number", group: "Price", showIf: { key: "tax_mode", in: ["other"] } },
   { key: "tax_number", label: "HST/GST registration number (optional)", type: "text", group: "Price", showIf: { key: "tax_mode", in: ["on_hst", "other"] }, help: "Printed under the price table when filled in." },
-  { key: "initial_percent", label: "Initial payment (%) of the work", type: "number", default: "50", group: "Price" },
+  { key: "initial_percent", label: "Initial deposit (%) of the work", type: "number", default: "50", group: "Price", help: "The final payment is the rest (100% minus this)." },
+  { key: "deposit_nonrefundable", label: "Deposit is non-refundable if the client cancels", type: "checkbox", default: "yes", group: "Cancellation", help: "Adds the deposit and cancellation clause, shown to the client before signing, and asks the client to confirm it separately. Have a lawyer review this clause before relying on it." },
   { key: "payment_methods", label: "Payment methods offered", type: "multiselect", options: Object.entries(PAYMENT_METHODS).map(([value, label]) => ({ value, label })), default: ["etransfer"], required: true, group: "Payment" },
   { key: "payment_other", label: "Other payment method details", type: "text", group: "Payment" },
   { key: "fees_payer", label: "Who pays transfer / processing fees", type: "select", options: Object.entries(FEES_PAYER).map(([value, label]) => ({ value, label })), default: "payer", group: "Payment" },
@@ -91,6 +92,9 @@ const longDate = (iso) => {
 };
 
 /** Turns raw form input into the variables the template uses, plus the price breakdown. */
+/** The non-refundable deposit wording, shown in the agreement and again on the signing page. */
+export const depositClause = (pct = 50) => `The initial ${pct}% deposit reserves development capacity and covers project preparation, planning, resource allocation and the start of work. If the Client voluntarily cancels the project or decides not to proceed after paying the initial deposit, the deposit is non-refundable to the extent permitted by applicable law. This does not limit any mandatory statutory cancellation or refund rights, or remedies arising from Milink's material breach.`;
+
 export function deriveClientVars(inputs = {}, { business = {} } = {}) {
   const errors = [];
   const pkg = PACKAGES[inputs.package] || PACKAGES.custom;
@@ -208,6 +212,8 @@ export function deriveClientVars(inputs = {}, { business = {} } = {}) {
     has_pages: Boolean(inputs.pages || pkg.pages),
     has_revisions: Boolean(inputs.revisions || pkg.revisions),
     quote,
+    deposit_nonrefundable: (inputs.deposit_nonrefundable ?? "yes") === "yes" || inputs.deposit_nonrefundable === true,
+    deposit_clause: depositClause(Math.round((Number.isFinite(initialPercent) ? initialPercent : 50))),
     discount_label: discountType === "percent" && discountPct > 0 ? `Discount (${String(discountPct)}%)` : "Discount",
     tax_label: taxMode === "on_hst" ? "Ontario HST (13%)" : `Sales tax (${String(taxPercent)}%)`,
     tax_number: taxMode !== "none" ? String(inputs.tax_number || "").trim() : "",
@@ -250,6 +256,7 @@ export const clientComputed = {
 };
 
 export const clientTemplateBody = {
+  version: "client-2026-12-10b",
   kind: "client_website",
   title: "Website Design & Development Agreement",
   subtitle: "{{project_name}} | Prepared for {{client_name}}",
@@ -389,11 +396,22 @@ export const clientTemplateBody = {
       ],
     },
     {
+      id: "deposit",
+      title: "Deposit and cancellation",
+      if: "deposit_nonrefundable",
+      flag: "Review before relying on it: non-refundable deposit wording supplied by the owner. Have an Ontario lawyer confirm it.",
+      blocks: [
+        { t: "p", text: "{{deposit_clause}}" },
+        { t: "p", text: "If Milink cancels, or cannot deliver the agreed work, Milink refunds the part of the payments received that is not covered by work completed. Domain and third-party fees already paid on the Client's behalf are not refundable." },
+      ],
+    },
+    {
       id: "cancellation",
       title: "Cancellation and refunds",
+      ifNot: "deposit_nonrefundable",
       flag: "Draft provision: please review. Cancellation and refund terms are not taken from any approved Milink policy.",
       blocks: [
-        { t: "p", text: "Either party may cancel this agreement by written notice. **Once work has begun, the initial payment is non-refundable.** If the Client cancels, the Client also pays for work completed beyond that payment, up to the date of cancellation. If Milink cancels, or cannot deliver the agreed work, Milink refunds the part of the payments received that is not covered by work completed. Domain and third-party fees already paid on the Client's behalf are not refundable." },
+        { t: "p", text: "Either party may cancel this agreement by written notice. If the Client cancels, the Client pays for work completed up to the date of cancellation. If Milink cancels, or cannot deliver the agreed work, Milink refunds the part of the payments received that is not covered by work completed. Domain and third-party fees already paid on the Client's behalf are not refundable." },
       ],
     },
     {

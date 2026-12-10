@@ -216,3 +216,25 @@
 .pv-close { width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid var(--ms-line); border-radius: 50%; background: #fff; cursor: pointer; }
 @media (max-width: 520px) { .pv-modal { place-items: end center; padding: 0; } .pv-sheet { border-radius: 18px 18px 0 0; width: 100%; } }
 @media (max-width: 480px) { .pv-bar { padding: 8px 10px; font-size: 13px; } .pv-bar > span { white-space: nowrap; } .pv-bar-btn { min-height: 38px; padding: 0 14px; font-size: 14px; } }
+
+/* Plan picker in the client form */
+.ag-plans-field { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; min-width: 0; }
+.ag-plans-field legend { font-weight: 600; font-size: 14px; margin-bottom: 8px; }
+.ag-plans-field legend em { color: var(--d-stop); font-style: normal; margin-left: 2px; }
+.ag-plans-field small { color: var(--d-muted); font-size: 13px; }
+.ag-plans { display: grid; gap: 8px; }
+@media (min-width: 640px) { .ag-plans { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .ag-plans { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.ag-plan { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 52px; padding: 10px 14px; text-align: left; border: 1.5px solid var(--d-line); border-radius: 12px; background: var(--d-surface); color: var(--d-text); font: inherit; cursor: pointer; }
+.ag-plan:hover { border-color: var(--d-line-strong); }
+.ag-plan:focus-visible { outline: 3px solid color-mix(in srgb, var(--d-brand) 45%, transparent); outline-offset: 2px; }
+.ag-plan.is-on { border-color: var(--d-brand); background: color-mix(in srgb, var(--d-brand) 7%, var(--d-surface)); }
+.ag-plan-check { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--d-line-strong); display: grid; place-items: center; }
+.ag-plan.is-on .ag-plan-check { background: var(--d-brand); border-color: var(--d-brand); color: #fff; }
+.ag-plan-name { font-size: 14px; font-weight: 600; line-height: 1.3; }
+.ag-plan-price { font-size: 13.5px; font-weight: 700; color: var(--d-text-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ag-plan.is-on .ag-plan-price { color: var(--d-brand); }
+
+.ms-terms { padding: 16px; border: 1px solid #f0d58a; border-radius: 14px; background: #fff9e8; display: grid; gap: 10px; }
+.ms-terms h3 { margin: 0; font-size: 16px; }
+.ms-terms p { margin: 0; color: #3a4a66; line-height: 1.6; }
