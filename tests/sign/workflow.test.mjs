@@ -309,3 +309,14 @@ test("client discount by percent or dollars, and optional Ontario HST 13%", asyn
   assert.ok(txt(both).includes("94.78"), "tax is calculated after the discount");
   assert.equal((await wf.createDraft({ kind: "client_website", inputs: { ...CLIENT, discount_type: "percent", discount_percent: "150" } })).ok, false);
 });
+
+test("hosting and domain: one price or separate prices, both in the contract", async () => {
+  const { wf } = setup();
+  const one = await wf.createDraft({ kind: "client_website", inputs: { ...CLIENT, hosting_price: "120" } });
+  assert.ok(JSON.stringify(one.agreement.content).includes("120.00"));
+  const split = await wf.createDraft({ kind: "client_website", inputs: { ...CLIENT, hosting_price_style: "separate", hosting_part: "80", domain_part: "25" } });
+  assert.ok(split.ok, split.message);
+  const t = JSON.stringify(split.agreement.content);
+  assert.ok(t.includes("Hosting, first year") && t.includes("80.00") && t.includes("Domain registration, first year") && t.includes("25.00") && t.includes("105.00"));
+  assert.ok(t.includes("hosting $80.00 and domain $25.00"));
+});

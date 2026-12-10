@@ -22,7 +22,7 @@ export default function MemberAgreements() {
   };
 
   return (
-    <>
+    <div className="d-page">
       <div className="d-page-head"><h2>Agreements</h2><p>Agreements Milink has sent you to review and sign.</p></div>
       {error && <div className="d-notice is-stop" role="alert">{error}</div>}
       <section className="d-panel" aria-label="Your agreements">
@@ -41,6 +41,6 @@ export default function MemberAgreements() {
           })}</ul>
         ) : <div className="d-empty"><FileSignature size={28} aria-hidden="true" /><p>No agreements yet. When Milink sends you one, it appears here and in your email.</p></div>}
       </section>
-    </>
+    </div>
   );
 }

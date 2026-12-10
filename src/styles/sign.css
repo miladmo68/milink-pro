@@ -137,3 +137,46 @@
 .ag-sum-row.is-total b { font-weight: 800; }
 .ag-sum p { margin: 4px 0 0; font-size: 13px; color: var(--d-muted); }
 .ag-sum .ag-sum-err { color: var(--d-stop); }
+
+/* ---------- Agreements: layout rhythm (matches the rest of the portal) ---------- */
+.ag-page > .d-btn-row:first-child { margin-bottom: calc(var(--d-space-2, 8px) * -1); }
+.ag-filters { margin: 14px 0 18px; }
+.ag-head { gap: 18px; }
+@media (min-width: 900px) { .ag-head { padding: 22px 24px; } }
+.ag-actions { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 16px; border-top: 1px solid var(--d-line); }
+
+/* New agreement: centered header, how-to-create switch, agreement type cards */
+.ag-form-head { justify-items: center; text-align: center; margin-top: 4px; }
+.ag-form-head p { margin-inline: auto; }
+.ag-seg { justify-self: center; display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--d-line); border-radius: 999px; background: var(--d-surface); max-width: 100%; }
+.ag-seg button { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 18px; border: 0; border-radius: 999px; background: transparent; color: var(--d-text-2); font: inherit; font-size: 14.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.ag-seg button:hover { color: var(--d-text); }
+.ag-seg button.is-on { background: var(--d-brand); color: #fff; }
+.ag-seg button:focus-visible, .ag-kind:focus-visible { outline: 3px solid color-mix(in srgb, var(--d-brand) 45%, transparent); outline-offset: 2px; }
+@media (max-width: 480px) { .ag-seg { display: grid; grid-template-columns: 1fr 1fr; width: 100%; } .ag-seg button { justify-content: center; padding: 0 10px; font-size: 13.5px; } }
+.ag-kinds { display: grid; gap: 12px; width: 100%; max-width: 820px; justify-self: center; }
+@media (min-width: 720px) { .ag-kinds { grid-template-columns: 1fr 1fr; } }
+.ag-kind { position: relative; display: grid; grid-template-columns: 44px minmax(0, 1fr) 24px; align-items: start; gap: 14px; padding: 18px; text-align: left; border: 1.5px solid var(--d-line); border-radius: var(--d-radius-panel, 16px); background: var(--d-surface); color: var(--d-text); font: inherit; cursor: pointer; transition: border-color .15s ease, background-color .15s ease; }
+.ag-kind:hover { border-color: var(--d-line-strong); }
+.ag-kind.is-on { border-color: var(--d-brand); background: color-mix(in srgb, var(--d-brand) 7%, var(--d-surface)); }
+.ag-kind-icon { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--d-raised); color: var(--d-text-2); }
+.ag-kind.is-on .ag-kind-icon { background: var(--d-brand-soft); color: var(--d-brand); }
+.ag-kind-text { display: grid; gap: 4px; min-width: 0; }
+.ag-kind-text b { font-size: 16px; font-weight: 700; }
+.ag-kind-text small { color: var(--d-muted); font-size: 13.5px; line-height: 1.45; }
+.ag-kind-check { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--d-line-strong); display: grid; place-items: center; }
+.ag-kind.is-on .ag-kind-check { background: var(--d-brand); border-color: var(--d-brand); color: #fff; }
+@media (prefers-reduced-motion: reduce) { .ag-kind { transition: none; } }
+/* Lists inside panels line up with the panel heading on every screen size */
+@media (min-width: 900px) {
+  .ag-facts, .ag-feed, .ag-mails, .ag-signers { padding-left: var(--d-space-5, 20px); padding-right: var(--d-space-5, 20px); }
+  .ag-facts, .ag-mails { padding-bottom: var(--d-space-4, 16px); }
+  .ag-sum { margin: 0 var(--d-space-5, 20px) var(--d-space-5, 20px); }
+  .ag-tech { padding: 14px 20px; }
+}
+@media (max-width: 480px) {
+  .ag-seg button { white-space: normal; line-height: 1.2; min-height: 44px; text-align: center; gap: 6px; }
+  .ag-seg button svg { flex: none; }
+  .ag-form-head h2 { font-size: 24px; }
+}
+@media (max-width: 640px) { .ag-steps { grid-template-columns: 1fr 1fr; column-gap: 12px; } }

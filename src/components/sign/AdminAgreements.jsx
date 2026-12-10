@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Archive, Ban, Check, Copy, Download, Eye, FilePlus2, FileSignature, RefreshCw, Search, Send, Settings, ShieldCheck, Trash2, Upload } from "lucide-react";
+import { Archive, Ban, Check, Copy, Download, Eye, FilePlus2, FileSignature, Handshake, RefreshCw, Search, Send, Settings, ShieldCheck, Trash2, Upload, Users } from "lucide-react";
 import SignaturePad from "./SignaturePad.jsx";
 import { STATUS, fmtDate, fmtMoney, signCall } from "./signApi.js";
 import { deriveClientVars } from "../../lib/sign/templates/client-website.js";
@@ -41,13 +41,13 @@ export default function AdminAgreements() {
     return { all: true, archived: true, client: r.category === "client", partner: r.category === "partner", draft: ["draft", "ready_to_send"].includes(r.status), waiting: ["sent", "viewed"].includes(r.status), needs_me: r.status === "awaiting_milink", completed: r.status === "completed", closed: ["declined", "expired", "cancelled"].includes(r.status) }[filter];
   }), [items, filter, query]);
 
-  if (view === "create") return <AgreementForm initial={editing} onCancel={() => { setView("list"); setEditing(null); }} onSaved={(id) => { setEditing(null); setSelected(id); setView("detail"); load(); }} />;
-  if (view === "detail") return <AgreementDetail id={selected} onBack={() => { setView("list"); load(); }} onEdit={(a) => { setEditing(a); setView("create"); }} say={say} notice={notice} />;
-  if (view === "verify") return <VerifyPdf onBack={() => setView("list")} />;
-  if (view === "settings") return <SignSettings onBack={() => setView("list")} />;
+  if (view === "create") return <div className="d-page ag-page"><AgreementForm initial={editing} onCancel={() => { setView("list"); setEditing(null); }} onSaved={(id) => { setEditing(null); setSelected(id); setView("detail"); load(); }} /></div>;
+  if (view === "detail") return <div className="d-page ag-page"><AgreementDetail id={selected} onBack={() => { setView("list"); load(); }} onEdit={(a) => { setEditing(a); setView("create"); }} say={say} notice={notice} /></div>;
+  if (view === "verify") return <div className="d-page ag-page"><VerifyPdf onBack={() => setView("list")} /></div>;
+  if (view === "settings") return <div className="d-page ag-page"><SignSettings onBack={() => setView("list")} /></div>;
 
   return (
-    <>
+    <div className="d-page ag-page">
       <div className="d-page-head"><h2>Agreements</h2><p>Client and partner agreements, signed electronically inside Milink.</p></div>
       {notice && <div className={cx("d-notice", `is-${notice.tone}`)} role="status">{notice.text}</div>}
       {stats?.isMemory && <div className="d-notice is-wait">Local test mode: data is kept in memory and emails are not sent to a database. This is only available in development.</div>}
@@ -68,7 +68,7 @@ export default function AdminAgreements() {
         </div>
         <div className="d-panel-body">
           <label className="d-field"><span className="sr-only">Search</span><div style={{ position: "relative" }}><Search size={16} style={{ position: "absolute", left: 12, top: 13, opacity: .6 }} aria-hidden="true" /><input style={{ paddingLeft: 36 }} placeholder="Search by name, email, company or reference" value={query} onChange={(e) => setQuery(e.target.value)} /></div></label>
-          <div className="d-chips" style={{ margin: "12px 0" }}>{FILTERS.map(([k, label]) => <button type="button" key={k} className={cx("d-chip", filter === k && "is-on")} aria-pressed={filter === k} onClick={() => setFilter(k)}>{label}</button>)}</div>
+          <div className="d-chips ag-filters">{FILTERS.map(([k, label]) => <button type="button" key={k} className={cx("d-chip", filter === k && "is-on")} aria-pressed={filter === k} onClick={() => setFilter(k)}>{label}</button>)}</div>
           {loading ? <p>Loading…</p> : shown.length ? (
             <div className="d-table-wrap"><table className="d-table">
               <thead><tr>{["Agreement", "Recipient", "Type", "Status", "Value", "Updated"].map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
@@ -85,7 +85,7 @@ export default function AdminAgreements() {
           ) : <div className="d-empty"><FileSignature size={28} aria-hidden="true" /><p>No agreements here yet.</p></div>}
         </div>
       </section>
-    </>
+    </div>
   );
 }
 
@@ -111,7 +111,8 @@ function AgreementForm({ initial, onCancel, onSaved }) {
   const defs = useMemo(() => {
     if (!cfg) return [];
     const list = kind === "client_website" ? cfg.clientVariables : cfg.partnerVariables;
-    return list.filter((d) => d.type !== "tiers").map((d) => (d.key === "commission_preset" ? { ...d, options: d.options.filter((o) => o.value !== "custom") } : d));
+    const hostingDefault = cfg.settings?.hosting_default_cents != null ? (cfg.settings.hosting_default_cents / 100).toFixed(2) : null;
+    return list.filter((d) => d.type !== "tiers").map((d) => (hostingDefault && (d.key === "hosting_price" || d.key === "renewal_price") ? { ...d, default: hostingDefault } : d)).map((d) => (d.key === "commission_preset" ? { ...d, options: d.options.filter((o) => o.value !== "custom") } : d));
   }, [cfg, kind]);
   const value = (d) => (d.key in inputs ? inputs[d.key] : d.default ?? (d.type === "multiselect" ? [] : ""));
   const set = (key, v) => setInputs((cur) => {
@@ -119,7 +120,8 @@ function AgreementForm({ initial, onCancel, onSaved }) {
     if (key === "package" && cfg?.packages[v]?.priceCents && !cur.development_price) next.development_price = (cfg.packages[v].priceCents / 100).toFixed(2);
     return next;
   });
-  const visible = (d) => !d.showIf || d.showIf.in.includes(String(d.showIf.key in inputs ? inputs[d.showIf.key] : defs.find((x) => x.key === d.showIf.key)?.default ?? ""));
+  const current = (key) => String(key in inputs ? inputs[key] : defs.find((x) => x.key === key)?.default ?? "");
+  const visible = (d) => [].concat(d.showIf || []).every((c) => (c.in ? c.in.includes(current(c.key)) : true) && (c.notIn ? !c.notIn.includes(current(c.key)) : true));
   const groups = useMemo(() => defs.filter(visible).reduce((acc, d) => ({ ...acc, [d.group]: [...(acc[d.group] || []), d] }), {}), [defs, inputs]); // eslint-disable-line react-hooks/exhaustive-deps
   // Live price summary for client agreements, calculated with the same code that writes the contract.
   const summary = useMemo(() => {
@@ -147,9 +149,15 @@ function AgreementForm({ initial, onCancel, onSaved }) {
 
   return (
     <>
-      <div className="d-page-head"><h2>{initial ? `Edit ${initial.reference}` : "New agreement"}</h2><p>Nothing is sent to the recipient until you press Send on the next screen.</p></div>
+      <div className="d-btn-row"><button type="button" className="d-btn is-sm" onClick={onCancel}>← All agreements</button></div>
+      <div className="d-page-head ag-form-head"><h2>{initial ? `Edit ${initial.reference}` : "New agreement"}</h2><p>Nothing is sent until you press Send on the next screen.</p></div>
       {error && <div className="d-notice is-stop" role="alert">{error}</div>}
-      {!initial && <div className="d-chips" role="tablist" aria-label="How to create"><button type="button" className={cx("d-chip", mode === "template" && "is-on")} onClick={() => setMode("template")}>From a Milink template</button><button type="button" className={cx("d-chip", mode === "upload" && "is-on")} onClick={() => setMode("upload")}><Upload size={14} /> Upload my own PDF</button></div>}
+      {!initial && (
+        <div className="ag-seg" role="tablist" aria-label="How to create">
+          <button type="button" role="tab" aria-selected={mode === "template"} className={cx(mode === "template" && "is-on")} onClick={() => setMode("template")}><FileSignature size={16} aria-hidden="true" /> Use a Milink template</button>
+          <button type="button" role="tab" aria-selected={mode === "upload"} className={cx(mode === "upload" && "is-on")} onClick={() => setMode("upload")}><Upload size={16} aria-hidden="true" /> Upload my own PDF</button>
+        </div>
+      )}
       {mode === "upload" && !initial ? (
         <section className="d-panel"><div className="d-panel-body d-fields">
           <label className="d-field"><span>Title<em>*</em></span><input value={upload.title} onChange={(e) => setUpload({ ...upload, title: e.target.value })} /></label>
@@ -163,13 +171,16 @@ function AgreementForm({ initial, onCancel, onSaved }) {
       ) : !cfg ? <p>Loading…</p> : (
         <>
           {!initial && (
-            <div role="tablist" aria-label="Who is this agreement for?" className="d-chips" style={{ margin: "4px 0 6px" }}>
-              {[["client_website", "Client agreement", "A website project for a customer"], ["partner_sales", "Partner agreement", "A sales partner who refers clients for commission"]].map(([k, label, hint]) => (
-                <button type="button" role="tab" key={k} aria-selected={kind === k} className={cx("d-chip", kind === k && "is-on")} style={{ padding: "10px 16px", fontSize: 15 }} onClick={() => { if (kind !== k) { setKind(k); setInputs({}); } }} title={hint}>{kind === k && <Check size={14} />} {label}</button>
+            <div className="ag-kinds" role="radiogroup" aria-label="Who is this agreement for?">
+              {[["client_website", "Client agreement", "A website project for a customer: plan, price, hosting and payment terms.", Users], ["partner_sales", "Partner agreement", "A sales partner who refers clients to Milink and earns commission.", Handshake]].map(([k, label, hint, Icon]) => (
+                <button type="button" role="radio" key={k} aria-checked={kind === k} className={cx("ag-kind", kind === k && "is-on")} onClick={() => { if (kind !== k) { setKind(k); setInputs({}); } }}>
+                  <span className="ag-kind-icon" aria-hidden="true"><Icon size={20} /></span>
+                  <span className="ag-kind-text"><b>{label}</b><small>{hint}</small></span>
+                  <span className="ag-kind-check" aria-hidden="true">{kind === k && <Check size={14} />}</span>
+                </button>
               ))}
             </div>
           )}
-          <p style={{ margin: "0 0 12px", color: "var(--d-muted)" }}>{kind === "client_website" ? "You are creating a CLIENT agreement: a website project for a customer, with plan, price and payment terms." : "You are creating a PARTNER agreement: a sales partner who refers clients to Milink and earns commission."}</p>
           {Object.entries(groups).map(([group, list]) => (
             <section className="d-panel" key={group}>
               <div className="d-panel-head"><div><h3>{group}</h3></div></div>
@@ -269,16 +280,7 @@ function AgreementDetail({ id, onBack, onEdit, say, notice }) {
           <Pill status={a.status} />
         </div>
         {["declined", "expired", "cancelled"].includes(a.status) ? <div className="d-notice is-stop" style={{ margin: 0 }}>{a.status === "declined" ? "The recipient declined this agreement." : a.status === "expired" ? "The 7-day signing link expired before it was signed." : "This agreement was cancelled. Its link no longer works."}</div> : <Progress a={a} />}
-      </section>
-      {(msg || notice) && <div className={cx("d-notice", `is-${(msg || notice).tone}`)} role="status">{(msg || notice).text}</div>}
-      {busy && <div className="d-notice is-wait" role="status">Working… please wait.</div>}
-      {previewUrl && <div className="d-notice is-plain"><a href={previewUrl} target="_blank" rel="noreferrer">Open preview</a></div>}
-      {ask === "send" && <div className="d-notice is-wait" role="alertdialog" aria-label="Confirm sending">Send this agreement to <b>{a.recipient_email}</b>? After sending, its text can no longer be changed. <div className="d-btn-row" style={{ marginTop: 8 }}><button type="button" className="d-btn is-sm is-primary" disabled={!!busy} onClick={() => run("send", {}, "Sent for signature.")}>Yes, send it</button><button type="button" className="d-btn is-sm" onClick={() => setAsk("")}>Not yet</button></div></div>}
-      {ask === "cancel" && <div className="d-notice is-stop" role="alertdialog" aria-label="Confirm cancelling">Cancel this agreement? The signing link will stop working. <div className="d-btn-row" style={{ marginTop: 8 }}><button type="button" className="d-btn is-sm is-danger" disabled={!!busy} onClick={() => run("cancel", {}, "Agreement cancelled.")}>Yes, cancel it</button><button type="button" className="d-btn is-sm" onClick={() => setAsk("")}>Keep it</button></div></div>}
-      {ask === "delete" && <div className="d-notice is-stop" role="alertdialog" aria-label="Confirm deleting"><b>Delete {a.reference}?</b> {a.status === "completed" ? "This agreement is signed. Deleting it removes it from your lists, the portal and every link, and you will not be able to open it again. The people who signed already have their own copy by email. For legal safety, a hidden record is kept in the database." : "It will disappear from your lists and you will not be able to open it again. A hidden record is kept in the database."}{a.status === "completed" && <label style={{ display: "block", marginTop: 8 }}>To confirm, type <b>{a.reference}</b><input className="d-input" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" style={{ marginTop: 4 }} /></label>}<div className="d-btn-row" style={{ marginTop: 8 }}><button type="button" className="d-btn is-sm is-danger" disabled={!!busy || (a.status === "completed" && typed.trim().toUpperCase() !== String(a.reference).toUpperCase())} onClick={async () => { const r = await run("delete", { confirmReference: typed }, "Deleted."); if (r.ok) onBack(); }}>Yes, delete it</button><button type="button" className="d-btn is-sm" onClick={() => { setAsk(""); setTyped(""); }}>Keep it</button></div></div>}
-      {link && <div className="d-notice is-wait">New signing link (copy it now, it is shown once): <code style={{ wordBreak: "break-all" }}>{link}</code> <button type="button" className="d-btn is-sm" onClick={() => navigator.clipboard?.writeText(link)}><Copy size={14} /> Copy</button></div>}
-      {d.chain && !d.chain.ok && <div className="d-notice is-stop" role="alert">The audit trail failed its integrity check at event {d.chain.brokenAt}. Do not rely on this record.</div>}
-      <section className="d-panel"><div className="d-panel-head"><h3>Actions</h3></div><div className="d-panel-body d-btn-row">
+        <div className="ag-actions">
         <button type="button" className="d-btn is-sm" onClick={preview}><Eye size={15} /> Preview PDF</button>
         {can.edit && a.source === "template" && <button type="button" className="d-btn is-sm" onClick={() => onEdit(a)}>Edit draft</button>}
         {can.send && <button type="button" className="d-btn is-sm is-primary" disabled={!!busy} onClick={() => setAsk("send")}><Send size={15} /> Send for signature</button>}
@@ -289,7 +291,17 @@ function AgreementDetail({ id, onBack, onEdit, say, notice }) {
         {can.delete && <button type="button" className="d-btn is-sm is-danger" disabled={!!busy} onClick={() => setAsk("delete")}><Trash2 size={15} /> Delete</button>}
         {can.archive && <button type="button" className="d-btn is-sm" onClick={() => act("archive", {}, "Archived.")}><Archive size={15} /> Archive</button>}
         {a.source === "template" && <button type="button" className="d-btn is-sm" onClick={async () => { const r = await act("duplicate", {}, "A copy was created as a draft."); if (r.ok) onEdit(r.agreement); }}>Duplicate</button>}
-      </div></section>
+        </div>
+      </section>
+      {(msg || notice) && <div className={cx("d-notice", `is-${(msg || notice).tone}`)} role="status">{(msg || notice).text}</div>}
+      {busy && <div className="d-notice is-wait" role="status">Working… please wait.</div>}
+      {previewUrl && <div className="d-notice is-plain"><a href={previewUrl} target="_blank" rel="noreferrer">Open preview</a></div>}
+      {ask === "send" && <div className="d-notice is-wait" role="alertdialog" aria-label="Confirm sending">Send this agreement to <b>{a.recipient_email}</b>? After sending, its text can no longer be changed. <div className="d-btn-row" style={{ marginTop: 8 }}><button type="button" className="d-btn is-sm is-primary" disabled={!!busy} onClick={() => run("send", {}, "Sent for signature.")}>Yes, send it</button><button type="button" className="d-btn is-sm" onClick={() => setAsk("")}>Not yet</button></div></div>}
+      {ask === "cancel" && <div className="d-notice is-stop" role="alertdialog" aria-label="Confirm cancelling">Cancel this agreement? The signing link will stop working. <div className="d-btn-row" style={{ marginTop: 8 }}><button type="button" className="d-btn is-sm is-danger" disabled={!!busy} onClick={() => run("cancel", {}, "Agreement cancelled.")}>Yes, cancel it</button><button type="button" className="d-btn is-sm" onClick={() => setAsk("")}>Keep it</button></div></div>}
+      {ask === "delete" && <div className="d-notice is-stop" role="alertdialog" aria-label="Confirm deleting"><b>Delete {a.reference}?</b> {a.status === "completed" ? "This agreement is signed. Deleting it removes it from your lists, the portal and every link, and you will not be able to open it again. The people who signed already have their own copy by email. For legal safety, a hidden record is kept in the database." : "It will disappear from your lists and you will not be able to open it again. A hidden record is kept in the database."}{a.status === "completed" && <label style={{ display: "block", marginTop: 8 }}>To confirm, type <b>{a.reference}</b><input className="d-input" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" style={{ marginTop: 4 }} /></label>}<div className="d-btn-row" style={{ marginTop: 8 }}><button type="button" className="d-btn is-sm is-danger" disabled={!!busy || (a.status === "completed" && typed.trim().toUpperCase() !== String(a.reference).toUpperCase())} onClick={async () => { const r = await run("delete", { confirmReference: typed }, "Deleted."); if (r.ok) onBack(); }}>Yes, delete it</button><button type="button" className="d-btn is-sm" onClick={() => { setAsk(""); setTyped(""); }}>Keep it</button></div></div>}
+      {link && <div className="d-notice is-wait">New signing link (copy it now, it is shown once): <code style={{ wordBreak: "break-all" }}>{link}</code> <button type="button" className="d-btn is-sm" onClick={() => navigator.clipboard?.writeText(link)}><Copy size={14} /> Copy</button></div>}
+      {d.chain && !d.chain.ok && <div className="d-notice is-stop" role="alert">The audit trail failed its integrity check at event {d.chain.brokenAt}. Do not rely on this record.</div>}
+
       {sign && (
         <section className="d-panel"><div className="d-panel-head"><div><h3>Countersign for Milink</h3><p>You are signing as Milink Digital Agency, Authorized Representative. Both signed PDFs go to {a.recipient_email} and to you.</p></div></div>
           <div className="d-panel-body">

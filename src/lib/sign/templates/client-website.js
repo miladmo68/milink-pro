@@ -63,7 +63,10 @@ export const CLIENT_VARIABLES = [
   { key: "payment_other", label: "Other payment method details", type: "text", group: "Payment" },
   { key: "fees_payer", label: "Who pays transfer / processing fees", type: "select", options: Object.entries(FEES_PAYER).map(([value, label]) => ({ value, label })), default: "payer", group: "Payment" },
   { key: "hosting_mode", label: "Hosting and domain", type: "select", options: Object.entries(HOSTING_MODES).map(([value, label]) => ({ value, label })), default: "milink_hosting_domain", required: true, group: "Hosting and domain" },
-  { key: "hosting_price", label: "First-year hosting and domain price (CAD)", type: "money", default: "100.00", group: "Hosting and domain" },
+  { key: "hosting_price_style", label: "How to show the price", type: "select", options: [{ value: "combined", label: "One price for hosting and domain" }, { value: "separate", label: "Separate prices for hosting and domain" }], default: "combined", group: "Hosting and domain", showIf: [{ key: "hosting_mode", in: ["milink_hosting_domain", "custom"] }] },
+  { key: "hosting_price", label: "First-year price (CAD)", type: "money", default: "100.00", group: "Hosting and domain", help: "Default comes from Agreements > Settings. Change it for this customer if needed.", showIf: [{ key: "hosting_mode", notIn: ["client_own"] }, { key: "hosting_price_style", notIn: ["separate"] }] },
+  { key: "hosting_part", label: "Hosting, first year (CAD)", type: "money", default: "70.00", group: "Hosting and domain", showIf: [{ key: "hosting_mode", in: ["milink_hosting_domain", "custom"] }, { key: "hosting_price_style", in: ["separate"] }] },
+  { key: "domain_part", label: "Domain, first year (CAD)", type: "money", default: "30.00", group: "Hosting and domain", showIf: [{ key: "hosting_mode", in: ["milink_hosting_domain", "custom"] }, { key: "hosting_price_style", in: ["separate"] }] },
   { key: "hosting_timing", label: "When the first-year fee is charged", type: "select", options: Object.entries(HOSTING_TIMINGS).map(([value, label]) => ({ value, label })), default: "initial", group: "Hosting and domain" },
   { key: "renewal_price", label: "Estimated yearly renewal from year 2 (CAD)", type: "money", default: "100.00", group: "Hosting and domain" },
   { key: "hosting_notes", label: "Hosting and domain notes (optional)", type: "longtext", group: "Hosting and domain" },
@@ -94,7 +97,11 @@ export function deriveClientVars(inputs = {}, { business = {} } = {}) {
   const dev = parseMoneyToCents(inputs.development_price || "0");
   if (dev === null) errors.push("Website price is not a valid amount.");
   const hostingMode = inputs.hosting_mode || "milink_hosting_domain";
-  const hostingCents = hostingMode === "client_own" ? 0 : parseMoneyToCents(inputs.hosting_price ?? "100") ?? null;
+  const splitHosting = (hostingMode === "milink_hosting_domain" || hostingMode === "custom") && inputs.hosting_price_style === "separate";
+  const hostingPart = splitHosting ? parseMoneyToCents(inputs.hosting_part ?? "0") : 0;
+  const domainPart = splitHosting ? parseMoneyToCents(inputs.domain_part ?? "0") : 0;
+  if (hostingPart === null || domainPart === null) errors.push("Hosting and domain prices must be valid amounts.");
+  const hostingCents = hostingMode === "client_own" ? 0 : splitHosting ? (hostingPart ?? 0) + (domainPart ?? 0) : parseMoneyToCents(inputs.hosting_price ?? "100") ?? null;
   if (hostingCents === null) errors.push("Hosting and domain price is not a valid amount.");
   // Discount: none, a percentage of the work, or a fixed dollar amount (older drafts with only an amount count as "amount").
   const discountType = inputs.discount_type || (parseMoneyToCents(inputs.discount || "0") ? "amount" : "none");
@@ -165,7 +172,10 @@ export function deriveClientVars(inputs = {}, { business = {} } = {}) {
     initial_amount: formatCents(quote.initialPaymentCents),
     final_amount: formatCents(quote.finalPaymentCents),
     total_amount: formatCents(quote.totalCents),
-    hosting_amount: formatCents(quote.hostingCents),
+    hosting_amount: splitHosting ? `${formatCents(quote.hostingCents)} (hosting ${formatCents(hostingPart ?? 0, { currency: false })} and domain ${formatCents(domainPart ?? 0, { currency: false })})` : formatCents(quote.hostingCents),
+    hosting_split: splitHosting,
+    hosting_part_cents: hostingPart ?? 0,
+    domain_part_cents: domainPart ?? 0,
     renewal_amount: formatCents(renewal),
     hosting_notes: String(inputs.hosting_notes || "").trim(),
     hosting_timing_text: { initial: "with the initial payment", final: "with the final payment", separate: "on a separate invoice" }[quote.hostingTiming] || "with the initial payment",
@@ -219,7 +229,10 @@ export const clientComputed = {
     q.additionalLines.forEach((line) => rows.push([`Additional service: ${line.label}`, money(line.cents)]));
     if (q.discountCents) rows.push([vars.discount_label || "Discount", `-${money(q.discountCents)}`]);
     rows.push(["Development subtotal", money(q.workSubtotalCents)]);
-    if (vars.hosting_included) rows.push([`Hosting and domain, first year (separate from development; renews yearly)`, money(q.hostingCents)]);
+    if (vars.hosting_split) {
+      rows.push(["Hosting, first year (separate from development; renews yearly)", money(vars.hosting_part_cents)]);
+      rows.push(["Domain registration, first year (renews yearly)", money(vars.domain_part_cents)]);
+    } else if (vars.hosting_included) rows.push([`Hosting and domain, first year (separate from development; renews yearly)`, money(q.hostingCents)]);
     else rows.push(["Hosting and domain", "Not included: provided by the Client"]);
     rows.push([q.taxBps ? vars.tax_label : "Sales tax", q.taxBps ? money(q.taxCents) : "None applied to this quote"]);
     rows.push(["**Total contract value**", `**${money(q.totalCents)}**`]);
