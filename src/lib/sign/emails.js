@@ -64,7 +64,7 @@ export function buildEmail(kind, d) {
       spec = {
         subject: `Completed: your signed Milink agreement (${d.reference})`,
         heading: "Your agreement is fully signed",
-        copy: "Both parties have signed. The finalized agreement and its certificate of completion are attached as PDFs. Please keep them for your records.",
+        copy: "Both parties have signed. The signed agreement, with both signatures, is attached as a PDF. Please keep it for your records.",
         buttonLabel: d.href ? "Open your agreement" : "Visit milink.ca",
         href: d.href || d.siteUrl,
         metadata: [...meta, ["Completed", fmtDate(d.completedAt)]],

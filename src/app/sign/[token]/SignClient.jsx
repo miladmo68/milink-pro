@@ -1,7 +1,7 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useState } from "react";
-import { CheckCircle2, Download, Lock, ShieldCheck } from "lucide-react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, CheckCircle2, Download, Lock, ShieldCheck } from "lucide-react";
 import SignaturePad from "../../../components/sign/SignaturePad.jsx";
 import "../../../styles/sign.css";
 
@@ -33,7 +33,7 @@ function Document({ content }) {
 export default function SignClient({ token }) {
   const [info, setInfo] = useState(null);
   const [doc, setDoc] = useState(null);
-  const [step, setStep] = useState("verify"); // verify | review | done
+  const [step, setStep] = useState("verify"); // verify | read | name | sign | done
   const [codeSent, setCodeSent] = useState(false);
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
@@ -44,6 +44,28 @@ export default function SignClient({ token }) {
   const [declining, setDeclining] = useState(false);
   const [reason, setReason] = useState("");
   const [outcome, setOutcome] = useState("");
+  const [previewUrl, setPreviewUrl] = useState("");
+  const [previewError, setPreviewError] = useState("");
+  const previewRef = useRef("");
+
+  // Live preview: the real signature page with the typed name and signature in place. Nothing is saved until "Sign agreement".
+  useEffect(() => {
+    if (step !== "sign" || !sig) return undefined;
+    let off = false;
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/sign/public/${encodeURIComponent(token)}/preview-signature`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ typedName: name, signature: sig }) });
+        if (off) return;
+        if (!res.ok) { const j = await res.json().catch(() => ({})); setPreviewError(j.message || "The preview could not be created. You can still sign."); return; }
+        const url = URL.createObjectURL(await res.blob());
+        if (off) { URL.revokeObjectURL(url); return; }
+        if (previewRef.current) URL.revokeObjectURL(previewRef.current);
+        previewRef.current = url; setPreviewUrl(url); setPreviewError("");
+      } catch { if (!off) setPreviewError("The preview could not load. You can still sign."); }
+    }, 450);
+    return () => { off = true; clearTimeout(timer); };
+  }, [step, sig, name, token]);
+  useEffect(() => () => { if (previewRef.current) URL.revokeObjectURL(previewRef.current); }, []);
 
   useEffect(() => {
     api(token, "info").then(setInfo);
@@ -51,7 +73,7 @@ export default function SignClient({ token }) {
 
   const loadDoc = useCallback(async () => {
     const r = await api(token, "document");
-    if (r.ok) { setDoc(r); setName(r.signerName || ""); setStep(r.alreadySigned ? "done" : "review"); if (r.alreadySigned) setOutcome("signed"); }
+    if (r.ok) { setDoc(r); setName(r.signerName || ""); setStep(r.alreadySigned ? "done" : "read"); if (r.alreadySigned) setOutcome("signed"); }
     else if (r.code === "unverified") setStep("verify");
     else setError(r.message || "This link is not available.");
   }, [token]);
@@ -90,7 +112,7 @@ export default function SignClient({ token }) {
     </main>
   );
 
-  const stepNames = [["verify", "Verify email"], ["review", "Review and sign"], ["done", "Done"]];
+  const stepNames = [["verify", "Verify email"], ["read", "Read"], ["name", "Your name"], ["sign", "Sign"], ["done", "Done"]];
   const order = stepNames.map(([k]) => k);
   return (
     <main className="ms-page">
@@ -124,21 +146,56 @@ export default function SignClient({ token }) {
           </div>
         )}
 
-        {step === "review" && doc && (
+        {(step === "read" || step === "name" || step === "sign") && doc && (
           <>
-            <Document content={doc.content} />
-            <div className="ms-row"><a className="ms-btn" href={`/api/sign/public/${encodeURIComponent(token)}/pdf`} target="_blank" rel="noopener noreferrer"><Download size={16} aria-hidden="true" /> Open as PDF</a></div>
-            <div className="ms-card">
-              <h2>Sign this agreement</h2>
-              <p>Type your full legal name to confirm who is signing, then add your signature.</p>
-              <label className="ms-field"><span>Full legal name</span><input className="ms-input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" maxLength={120} /></label>
-              <SignaturePad typedName={name} onChange={setSig} />
-              <label className="ms-check"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /><span>I have read this agreement and agree to it. I agree to sign it electronically, and I understand my electronic signature has the same effect as a handwritten one.</span></label>
-              {error && <div className="ms-alert is-error" role="alert">{error}</div>}
-              <div className="ms-row">
-                <button type="button" className="ms-btn is-primary" onClick={sign} disabled={busy || !consent || name.trim().length < 2 || !sig}>{busy ? "Signing…" : "Sign agreement"}</button>
-                <button type="button" className="ms-btn is-danger" onClick={() => setDeclining(true)} disabled={busy}>Decline</button>
+            {step === "read" && (
+              <>
+                <div className="ms-card">
+                  <h2>Step 2: Read the agreement</h2>
+                  <p>This is the actual agreement. Scroll through all of it. The next step asks for your name.</p>
+                  <iframe className="ms-pdf" title="The agreement (PDF)" src={`/api/sign/public/${encodeURIComponent(token)}/pdf#toolbar=1&navpanes=0&view=FitH`} />
+                  <p className="ms-hint">On a phone and the PDF shows only one page? Tap <b>Open the PDF</b> to read all of it.</p>
+                  <div className="ms-row">
+                    <a className="ms-btn" href={`/api/sign/public/${encodeURIComponent(token)}/pdf`} target="_blank" rel="noopener noreferrer"><Download size={16} aria-hidden="true" /> Open the PDF</a>
+                    <button type="button" className="ms-btn is-primary" onClick={() => setStep("name")}>I have read it, next <ArrowRight size={16} aria-hidden="true" /></button>
+                  </div>
+                  {doc.source !== "upload" && <details className="ms-details"><summary>Prefer to read it as plain text?</summary><Document content={doc.content} /></details>}
+                </div>
+              </>
+            )}
+
+            {step === "name" && (
+              <div className="ms-card">
+                <h2>Step 3: Your full legal name</h2>
+                <p>Type your first and last name, the way you want it to appear on the signed agreement.</p>
+                <label className="ms-field"><span>Full legal name</span><input className="ms-input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" maxLength={120} /></label>
+                {name.trim().length > 0 && name.trim().split(/\s+/).filter((w) => /\p{L}/u.test(w)).length < 2 && <p className="ms-hint">Please add your last name too.</p>}
+                <div className="ms-row">
+                  <button type="button" className="ms-btn" onClick={() => setStep("read")}><ArrowLeft size={16} aria-hidden="true" /> Back to the agreement</button>
+                  <button type="button" className="ms-btn is-primary" disabled={name.trim().split(/\s+/).filter((w) => /\p{L}/u.test(w)).length < 2} onClick={() => setStep("sign")}>Next: sign <ArrowRight size={16} aria-hidden="true" /></button>
+                </div>
               </div>
+            )}
+
+            {step === "sign" && (
+              <div className="ms-card">
+                <h2>Step 4: Sign</h2>
+                <p>Signing as <b>{name.trim()}</b>. Draw or type your signature below. You will see it placed on the agreement before you confirm.</p>
+                <SignaturePad typedName={name} onChange={setSig} />
+                <h3 className="ms-sub-h">How it will look on the agreement</h3>
+                {sig ? (previewUrl ? <iframe className="ms-pdf ms-pdf-sm" title="The signature page as it will be signed" src={`${previewUrl}#toolbar=0&navpanes=0&view=FitH`} /> : <p className="ms-hint">{previewError || "Preparing your preview…"}</p>) : <p className="ms-hint">Add your signature above and it will appear on the agreement here.</p>}
+                {previewError && previewUrl && <p className="ms-hint">{previewError}</p>}
+                <label className="ms-check"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /><span>I have read this agreement and agree to it. I agree to sign it electronically, and I understand my electronic signature has the same effect as a handwritten one.</span></label>
+                {error && <div className="ms-alert is-error" role="alert">{error}</div>}
+                <div className="ms-row">
+                  <button type="button" className="ms-btn" onClick={() => setStep("name")} disabled={busy}><ArrowLeft size={16} aria-hidden="true" /> Back</button>
+                  <button type="button" className="ms-btn is-primary" onClick={sign} disabled={busy || !consent || !sig}>{busy ? "Signing…" : "Sign agreement"}</button>
+                </div>
+              </div>
+            )}
+
+            <div className="ms-card">
+              <button type="button" className="ms-link" onClick={() => setDeclining(true)} disabled={busy}>I do not want to sign this agreement</button>
               {declining && (
                 <div className="ms-alert is-info" style={{ marginTop: 16 }}>
                   <label className="ms-field"><span>Tell Milink why (optional)</span><textarea className="ms-input" rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
@@ -154,7 +211,7 @@ export default function SignClient({ token }) {
             <CheckCircle2 size={48} aria-hidden="true" />
             {outcome === "declined" ? <><h1>Your choice was recorded</h1><p>Milink has been told you declined this agreement. Nothing was signed.</p></> : (
               <><h1>{info.completed ? "This agreement is fully signed" : "Thank you, you signed"}</h1>
-                <p>{info.completed ? "Both parties have signed. The signed copy was emailed to you." : "Milink will review and countersign. You will receive the fully signed PDF and a certificate of completion by email."}</p></>
+                <p>{info.completed ? "Both parties have signed. The signed copy was emailed to you." : "Milink will review and countersign. You will receive the signed PDF, with both signatures, by email."}</p></>
             )}
             <p>You can close this page.</p>
           </div>

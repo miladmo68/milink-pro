@@ -1,7 +1,7 @@
 import { renderTemplate } from "./engine.js";
 import { clientTemplateBody, clientComputed, deriveClientVars } from "./templates/client-website.js";
 import { partnerTemplateBody, partnerComputed, derivePartnerVars } from "./templates/partner-sales.js";
-import { renderAgreementPdf, appendSignaturePage, renderCertificatePdf, decodeSignaturePng } from "./pdf.js";
+import { renderAgreementPdf, appendSignaturePage, renderCertificatePdf, decodeSignaturePng, lastPageOnly } from "./pdf.js";
 import { newToken, hashSecret, safeEqualHex, newOtp, newSessionId, sha256Hex, maskEmail, isValidEmail } from "./tokens.js";
 import { buildEmail } from "./emails.js";
 import { loadSettings } from "./settings.js";
@@ -226,7 +226,12 @@ export function createWorkflow({ store, mailer, appUrl = BUSINESS.url, now = () 
     if (!DELETABLE.includes(a.status)) return fail("invalid_state", "This agreement is still out for signature. Cancel it first, then delete it.");
     if (a.status === "completed" && String(confirmReference || "").trim().toUpperCase() !== String(a.reference).toUpperCase()) return fail("confirm_required", `Type the agreement number (${a.reference}) to delete a signed agreement.`);
     await event(id, "deleted", "admin", actor?.label || "Admin", { status_at_deletion: a.status });
-    await store.update("sign_agreements", id, { deleted_at: iso() }, {});
+    try {
+      await store.update("sign_agreements", id, { deleted_at: iso() }, {});
+    } catch (error) {
+      if (/deleted_at/.test(String(error?.message))) return fail("setup_needed", "Delete needs a one-time database update (supabase/milink_sign_v2.sql). Run it in Supabase, then try again.");
+      throw error;
+    }
     return { ok: true };
   }
 
@@ -310,6 +315,23 @@ export function createWorkflow({ store, mailer, appUrl = BUSINESS.url, now = () 
 
   const signatureOf = async (s) => ({ name: s.signed_name || s.name, signedAt: s.signed_at, method: s.signature_method, imageBytes: s.signature_path ? await store.getFile(s.signature_path) : null });
 
+  /** Signatures recorded so far, in the shape the PDF renderer expects. */
+  async function signaturesSoFar(agreementId) {
+    const signers = await store.list("sign_signers", { agreement_id: agreementId });
+    const out = {};
+    for (const role of ["recipient", "milink"]) {
+      const signer = signers.find((x) => x.role === role);
+      if (signer?.signed_at) out[role] = await signatureOf(signer);
+    }
+    return out;
+  }
+  /** A real full name: at least two words that each contain letters (initials such as "J. Smith" are fine). */
+  const isFullName = (value) => {
+    const name = String(value || "").trim();
+    return name.length >= 3 && name.length <= 120 && name.split(/\s+/).filter((w) => /\p{L}/u.test(w)).length >= 2;
+  };
+  const NAME_MESSAGE = "Please type your full legal name: first and last name.";
+
   async function currentPdf(a, settings, signatures) {
     const parties = { recipient: { name: a.recipient_name, email: a.recipient_email, title_line: a.company_name || "", heading: a.category === "partner" ? "Partner" : "Client" }, milink: { name: "", title_line: settings.rep_title, email: settings.milink_email } };
     if (a.source === "upload") {
@@ -330,7 +352,7 @@ export function createWorkflow({ store, mailer, appUrl = BUSINESS.url, now = () 
       const last = (await store.listEvents(agreement.id)).filter((e) => e.event_type === "viewed").pop();
       if (!last || now() - new Date(last.created_at) > 600000) await event(agreement.id, "viewed", "recipient", signer.name, { ip: meta.ip || null });
     }
-    const pdf = await currentPdf(agreement, settings, {});
+    const pdf = await currentPdf(agreement, settings, await signaturesSoFar(agreement.id));
     return { ok: true, title: agreement.title, reference: agreement.reference, content: agreement.content, source: agreement.source, docHash: agreement.content_hash, signerName: signer.name, signerEmail: signer.email, alreadySigned: Boolean(signer.signed_at), pdf };
   }
 
@@ -348,7 +370,7 @@ export function createWorkflow({ store, mailer, appUrl = BUSINESS.url, now = () 
     if (!OPEN.includes(agreement.status)) return fail("already_signed", "This agreement has already been signed.");
     if (consent !== true) return fail("consent", "Please confirm that you agree to sign electronically.");
     const name = String(typedName || "").trim();
-    if (name.length < 2 || name.length > 120) return fail("name", "Please type your full name to confirm who is signing.");
+    if (!isFullName(name)) return fail("name", NAME_MESSAGE);
     let method = "type";
     let sig = null;
     if (signature?.method === "draw") {
@@ -366,6 +388,25 @@ export function createWorkflow({ store, mailer, appUrl = BUSINESS.url, now = () 
     for (const to of settings.notify_emails) await mail(moved, "milink_signature_required", to, { recipientName: name }, { dedupe: `needs_milink:${agreement.id}:${to}` });
     await notifyAdmins(moved, "Signature required", `${name} signed ${moved.title}. Your countersignature is needed.`);
     return { ok: true };
+  }
+
+  /** The signature page exactly as it will look after signing, for the live preview. Nothing is recorded. */
+  async function signaturePreview(raw, sessionId, { typedName, signature } = {}) {
+    const r = await requireSession(raw, sessionId);
+    if (!r.ok) return r;
+    const { agreement } = r;
+    if (!OPEN.includes(agreement.status)) return fail("already_signed", "This agreement has already been signed.");
+    const name = String(typedName || "").trim();
+    if (!isFullName(name)) return fail("name", NAME_MESSAGE);
+    let method = "type";
+    let imageBytes = null;
+    if (signature?.method === "draw") {
+      imageBytes = decodeSignaturePng(signature.dataUrl);
+      if (!imageBytes) return fail("signature", "The drawn signature could not be read. Please draw it again or type it.");
+      method = "draw";
+    }
+    const pdf = await currentPdf(agreement, await loadSettings(store), { recipient: { name, signedAt: iso(), method, imageBytes } });
+    return { ok: true, pdf: await lastPageOnly(pdf) };
   }
 
   async function decline(raw, sessionId, reason = "") {
@@ -435,7 +476,8 @@ export function createWorkflow({ store, mailer, appUrl = BUSINESS.url, now = () 
     await store.insert("sign_documents", { agreement_id: id, kind: "certificate", storage_path: certPath, sha256: sha256Hex(Buffer.from(certBytes)), size_bytes: certBytes.length });
     await event(id, "completed", "system", "Milink Sign");
     await event(id, "final_generated", "system", "Milink Sign");
-    const attachments = [{ filename: `${a.reference}-signed-agreement.pdf`, bytes: finalBytes, path: finalPath }, { filename: `${a.reference}-certificate-of-completion.pdf`, bytes: certBytes, path: certPath }];
+    // One attachment only: the agreement with both signatures. The certificate stays available to the admin for download.
+    const attachments = [{ filename: `${a.reference}-signed-agreement.pdf`, bytes: finalBytes, path: finalPath }];
     await mail(completed, "completed", completed.recipient_email, { completedAt: completed.completed_at, href: completed.client_id ? `${appUrl}/portal?tab=agreements` : undefined }, { attachments, dedupe: `completed:${id}:recipient`, keepPayload: false });
     for (const to of settings.notify_emails) await mail(completed, "completed", to, { completedAt: completed.completed_at }, { attachments, dedupe: `completed:${id}:${to}`, keepPayload: false });
     await notifyAdmins(completed, "Agreement completed", `${completed.title} is fully signed.`);
@@ -539,12 +581,7 @@ export function createWorkflow({ store, mailer, appUrl = BUSINESS.url, now = () 
     // Fully signed: show the stored signed copy itself.
     if (a.status === "completed" && a.final_pdf_path) { const saved = await store.getFile(a.final_pdf_path); if (saved) return saved; }
     // Otherwise show whatever has been signed so far (name, signature and date), blank lines for the rest.
-    const signers = await store.list("sign_signers", { agreement_id: id });
-    const signatures = {};
-    for (const role of ["recipient", "milink"]) {
-      const signer = signers.find((x) => x.role === role);
-      if (signer?.signed_at) signatures[role] = await signatureOf(signer);
-    }
+    const signatures = await signaturesSoFar(id);
     return currentPdf(a, await loadSettings(store), signatures);
   }
 
@@ -580,5 +617,5 @@ export function createWorkflow({ store, mailer, appUrl = BUSINESS.url, now = () 
     return downloadUrl(id, kind === "certificate" ? "certificate" : "final");
   }
 
-  return { createDraft, updateDraft, createFromUpload, duplicate, send, resend, remind, copyLink, cancel, archive, remove, resolveToken, publicInfo, requestOtp, verifyOtp, getDocument, signAsRecipient, decline, countersign, finalize, sweep, retryFailedEmails, list, detail, dashboard, downloadUrl, previewPdf, verifyPdf, listForMember, memberLink, memberDownload, EVENT_LABELS };
+  return { createDraft, updateDraft, createFromUpload, duplicate, send, resend, remind, copyLink, cancel, archive, remove, resolveToken, publicInfo, requestOtp, verifyOtp, getDocument, signAsRecipient, signaturePreview, decline, countersign, finalize, sweep, retryFailedEmails, list, detail, dashboard, downloadUrl, previewPdf, verifyPdf, listForMember, memberLink, memberDownload, EVENT_LABELS };
 }

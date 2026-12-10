@@ -42,6 +42,11 @@ async function handle(request, { params }) {
       return json({ ok: true }, 200, { "set-cookie": `${cookieName(token)}=${r.session}; Path=/api/sign/public; HttpOnly; SameSite=Strict; Max-Age=7200${secure}` });
     }
     if (action === "sign") { const r = await wf.signAsRecipient(token, session, { typedName: body.typedName, signature: body.signature, consent: body.consent === true, ip: clientIp(request), userAgent: request.headers.get("user-agent") }); return json(r, status(r)); }
+    if (action === "preview-signature") {
+      const r = await wf.signaturePreview(token, session, { typedName: body.typedName, signature: body.signature });
+      if (!r.ok) return json(r, status(r));
+      return new Response(r.pdf, { headers: { "content-type": "application/pdf", "cache-control": "no-store" } });
+    }
     if (action === "decline") { const r = await wf.decline(token, session, body.reason); return json(r, status(r)); }
     return json({ error: "Unknown action." }, 404);
   } catch (error) {

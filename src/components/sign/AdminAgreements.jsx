@@ -186,6 +186,13 @@ function AgreementDetail({ id, onBack, onEdit, say, notice }) {
   const [ask, setAsk] = useState("");
   const [typed, setTyped] = useState("");
   const [previewUrl, setPreviewUrl] = useState("");
+  const [signDocUrl, setSignDocUrl] = useState("");
+  useEffect(() => {
+    if (!sign) return undefined;
+    let url = "";
+    signCall("admin", "preview-pdf", { id }, { raw: true }).then((r) => { if (r.ok) { url = URL.createObjectURL(r.blob); setSignDocUrl(url); } });
+    return () => { if (url) URL.revokeObjectURL(url); setSignDocUrl(""); };
+  }, [sign, id]);
   const load = useCallback(async () => { const r = await signCall("admin", "detail", { id }); if (r.ok) setD(r); else setMsg({ text: r.error, tone: "stop" }); }, [id]);
   useEffect(() => { load(); }, [load]);
 
@@ -239,7 +246,11 @@ function AgreementDetail({ id, onBack, onEdit, say, notice }) {
       </div></section>
       {sign && (
         <section className="d-panel"><div className="d-panel-head"><div><h3>Countersign for Milink</h3><p>You are signing as Milink Digital Agency, Authorized Representative. Both signed PDFs go to {a.recipient_email} and to you.</p></div></div>
-          <div className="d-panel-body"><SignaturePad typedName="Milink Digital Agency" onChange={setSig} />
+          <div className="d-panel-body">
+            <p style={{ margin: "0 0 8px" }}><b>Step 1:</b> check the agreement and the other party&apos;s signature on the last page.</p>
+            {signDocUrl ? <iframe title="Agreement with the other party's signature" src={`${signDocUrl}#view=FitH`} style={{ width: "100%", height: "65vh", minHeight: 420, border: "1px solid var(--d-line, #d9e1ec)", borderRadius: 12, background: "#fff" }} /> : <p>Loading the agreement…</p>}
+            <p style={{ margin: "14px 0 8px" }}><b>Step 2:</b> add Milink&apos;s signature. It is placed in the Milink box on the last page.</p>
+            <SignaturePad typedName="Milink Digital Agency" onChange={setSig} />
             <div className="d-btn-row" style={{ marginTop: 12 }}><button type="button" className="d-btn is-primary" disabled={!sig || busy === "countersign"} onClick={async () => { const r = await act("countersign", { signature: sig, name: "Milink Digital Agency" }, "Completed. The signed PDF and certificate were emailed."); if (r.ok) setSign(false); }}>{busy === "countersign" ? "Signing…" : "Sign and complete"}</button><button type="button" className="d-btn" onClick={() => setSign(false)}>Cancel</button></div></div></section>
       )}
       <div className="d-split">

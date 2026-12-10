@@ -120,8 +120,16 @@ class Writer {
     }
   }
 
+  measureParagraph(text, { size = 10, leading = 14.2, indent = 0 } = {}) {
+    return this.wrap(textRuns(text), size, CONTENT_W - indent).length * leading;
+  }
+
   paragraph(text, { size = 10, leading = 14.2, indent = 0, gap = 7, color = NAVY } = {}) {
     const lines = this.wrap(textRuns(text), size, CONTENT_W - indent);
+    const room = this.y - M.b;
+    const height = lines.length * leading;
+    // Keep short paragraphs whole; let long ones break, but never leave fewer than two lines at the bottom of a page.
+    if (height > room && (lines.length <= 12 || room < leading * 2)) this.newPage();
     for (const line of lines) {
       this.ensure(leading);
       this.y -= leading;
@@ -133,6 +141,7 @@ class Writer {
   bullets(items) {
     for (const item of items) {
       const lines = this.wrap(textRuns(item), 10, CONTENT_W - 18);
+      if (lines.length * 14.2 > this.y - M.b && lines.length <= 12) this.newPage();
       lines.forEach((line, i) => {
         this.ensure(14.2);
         this.y -= 14.2;
@@ -241,7 +250,7 @@ function drawSignaturePage(w, { parties, signatures = {}, reference, docHash }) 
     const top = w.y;
     w.page.drawRectangle({ x: M.l, y: top - 168, width: CONTENT_W, height: 168, borderColor: LINE, borderWidth: 0.8, color: rgb(1, 1, 1) });
     w.page.drawText(safe(w.f.bold, block.title.toUpperCase()), { x: M.l + 14, y: top - 22, size: 10.5, font: w.f.bold, color: BLUE });
-    const rows = [["Name", block.name || ""], ["Title", block.title_line || ""], ["Email", block.email || ""]].filter((r) => r[1]);
+    const rows = [["Name", signatures[block.key]?.name || block.name || ""], ["Title", block.title_line || ""], ["Email", block.email || ""]].filter((r) => r[1]);
     rows.forEach(([k, v], i) => {
       w.page.drawText(k, { x: M.l + 14, y: top - 42 - i * 14, size: 9, font: w.f.regular, color: GRAY });
       w.page.drawText(safe(w.f.regular, v), { x: M.l + 70, y: top - 42 - i * 14, size: 9.5, font: w.f.regular, color: NAVY });
@@ -297,14 +306,18 @@ export async function renderAgreementPdf({ content, reference, parties, signatur
   const w = new Writer(doc, fonts, {});
   await w.init();
 
-  w.page.drawText(safe(fonts.bold, content.title), { x: M.l, y: w.y - 10, size: 21, font: fonts.bold, color: NAVY, maxWidth: CONTENT_W });
-  w.y -= 34;
+  // The title wraps onto as many lines as it needs, and everything below moves down with it.
+  const titleLines = w.wrap(textRuns(content.title).map((r) => ({ ...r, bold: true })), 21, CONTENT_W);
+  titleLines.forEach((line, i) => w.drawLine(line, M.l, w.y - 10 - i * 25, 21, NAVY));
+  w.y -= 34 + (titleLines.length - 1) * 25;
   if (content.subtitle) {
     w.paragraph(content.subtitle, { size: 10.5, color: GRAY, gap: 4 });
   }
   w.paragraph(`Agreement reference: **${reference}**`, { size: 9.5, color: GRAY, gap: 10 });
 
   content.sections.forEach((section, index) => {
+    const first = section.blocks?.[0];
+    if (first?.t === "p") w.ensure(46 + Math.min(w.measureParagraph(first.text), 12 * 14.2));
     w.heading(index + 1, section.title);
     for (const block of section.blocks) {
       if (block.t === "p") w.paragraph(block.text);
@@ -371,4 +384,13 @@ export function decodeSignaturePng(dataUrl, maxBytes = 300_000) {
   if (bytes.length < 100 || bytes.length > maxBytes) return null;
   if (!PNG_MAGIC.every((b, i) => bytes[i] === b)) return null;
   return bytes;
+}
+
+/** A one-page PDF holding only the last page of `bytes` (the signature page), used for the live signing preview. */
+export async function lastPageOnly(bytes) {
+  const src = await PDFDocument.load(bytes);
+  const out = await PDFDocument.create();
+  const [page] = await out.copyPages(src, [src.getPageCount() - 1]);
+  out.addPage(page);
+  return out.save();
 }

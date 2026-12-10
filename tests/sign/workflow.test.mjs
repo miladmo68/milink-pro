@@ -55,7 +55,7 @@ test("full flow: client signs, Milink countersigns, final PDF + certificate + em
   assert.equal(sha256Hex(Buffer.from(final)), a.final_sha256);
   const done = sent.filter((m) => /Completed/.test(m.subject));
   assert.equal(done.length, 2);
-  assert.ok(done.every((m) => m.attachments.length === 2));
+  assert.ok(done.every((m) => m.attachments.length === 1 && /signed-agreement\.pdf$/.test(m.attachments[0].filename)));
   assert.equal((await wf.verifyPdf(final)).match, true);
   const tampered = Buffer.from(final); tampered[tampered.length - 20] ^= 0xff;
   assert.equal((await wf.verifyPdf(tampered)).match, false);
@@ -262,4 +262,20 @@ test("Preview PDF shows signatures as they happen and the saved signed copy once
   const a = await store.get("sign_agreements", id);
   assert.deepEqual(Buffer.from(await wf.previewPdf(id)), Buffer.from(await store.getFile(a.final_pdf_path)));
   assert.ok((await text(blank)) >= 1);
+});
+
+test("signing needs a full name; the live preview shows the signature page without recording anything", async () => {
+  const ctx = setup();
+  const { wf, store } = ctx;
+  const { id, raw, session } = await toSigned(ctx);
+  assert.equal((await wf.signAsRecipient(raw, session, { typedName: "Jane", consent: true })).code, "name");
+  assert.equal((await wf.signaturePreview(raw, session, { typedName: "Jane" })).code, "name");
+  assert.equal((await wf.signaturePreview(raw, "forged", { typedName: "Jane Doe" })).code, "unverified");
+  const pv = await wf.signaturePreview(raw, session, { typedName: "Jane Doe", signature: { method: "draw", dataUrl: PNG } });
+  assert.ok(pv.ok, pv.message);
+  const { PDFDocument } = await import("pdf-lib");
+  assert.equal((await PDFDocument.load(pv.pdf)).getPageCount(), 1, "only the signature page");
+  const signer = (await store.list("sign_signers", { agreement_id: id })).find((s) => s.role === "recipient");
+  assert.equal(signer.signed_at ?? null, null, "a preview must not record a signature");
+  assert.ok((await wf.signAsRecipient(raw, session, { typedName: "Jane Doe", signature: { method: "draw", dataUrl: PNG }, consent: true })).ok);
 });
