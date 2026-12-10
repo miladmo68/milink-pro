@@ -1,0 +1,292 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Archive, Ban, Check, Copy, Download, Eye, FilePlus2, FileSignature, RefreshCw, Search, Send, Settings, ShieldCheck, Upload } from "lucide-react";
+import SignaturePad from "./SignaturePad.jsx";
+import { STATUS, fmtDate, fmtMoney, signCall } from "./signApi.js";
+import "../../styles/sign.css";
+
+const cx = (...v) => v.filter(Boolean).join(" ");
+const Pill = ({ status }) => { const [label, tone] = STATUS[status] || [status, "is-plain"]; return <span className={cx("d-pill", tone)}>{label}</span>; };
+const FILTERS = [["all", "All"], ["client", "Client"], ["partner", "Partner"], ["draft", "Drafts"], ["waiting", "Awaiting recipient"], ["needs_me", "Needs my signature"], ["completed", "Completed"], ["closed", "Declined / expired"], ["archived", "Archived"]];
+
+export default function AdminAgreements() {
+  const [view, setView] = useState("list"); // list | create | detail | verify | settings
+  const [items, setItems] = useState([]);
+  const [stats, setStats] = useState(null);
+  const [filter, setFilter] = useState("all");
+  const [query, setQuery] = useState("");
+  const [selected, setSelected] = useState("");
+  const [editing, setEditing] = useState(null);
+  const [notice, setNotice] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  const say = (text, tone = "go") => setNotice({ text, tone });
+  const load = useCallback(async () => {
+    setLoading(true);
+    const [list, dash] = await Promise.all([signCall("admin", "list", { archived: filter === "archived" }), signCall("admin", "dashboard")]);
+    if (list.ok) setItems(list.items); else say(list.error, "stop");
+    if (dash.ok) setStats(dash);
+    setLoading(false);
+  }, [filter]);
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("id");
+    if (id) { setSelected(id); setView("detail"); }
+  }, []);
+
+  const shown = useMemo(() => items.filter((r) => {
+    if (query && ![r.reference, r.title, r.recipient_name, r.recipient_email, r.company_name].some((v) => String(v || "").toLowerCase().includes(query.toLowerCase()))) return false;
+    return { all: true, archived: true, client: r.category === "client", partner: r.category === "partner", draft: ["draft", "ready_to_send"].includes(r.status), waiting: ["sent", "viewed"].includes(r.status), needs_me: r.status === "awaiting_milink", completed: r.status === "completed", closed: ["declined", "expired", "cancelled"].includes(r.status) }[filter];
+  }), [items, filter, query]);
+
+  if (view === "create") return <AgreementForm initial={editing} onCancel={() => { setView("list"); setEditing(null); }} onSaved={(id) => { setEditing(null); setSelected(id); setView("detail"); load(); }} />;
+  if (view === "detail") return <AgreementDetail id={selected} onBack={() => { setView("list"); load(); }} onEdit={(a) => { setEditing(a); setView("create"); }} say={say} notice={notice} />;
+  if (view === "verify") return <VerifyPdf onBack={() => setView("list")} />;
+  if (view === "settings") return <SignSettings onBack={() => setView("list")} />;
+
+  return (
+    <>
+      <div className="d-page-head"><h2>Agreements</h2><p>Client and partner agreements, signed electronically inside Milink.</p></div>
+      {notice && <div className={cx("d-notice", `is-${notice.tone}`)} role="status">{notice.text}</div>}
+      {stats?.isMemory && <div className="d-notice is-wait">Local test mode: data is kept in memory and emails are not sent to a database. This is only available in development.</div>}
+      <div className="d-stats is-four">
+        <div className="d-panel d-stat"><small>Awaiting recipient</small><b className="d-num">{stats?.awaitingRecipient ?? "…"}</b></div>
+        <div className={cx("d-panel", "d-stat", stats?.awaitingMilink && "is-attention")}><small>Needs your signature</small><b className="d-num">{stats?.awaitingMilink ?? "…"}</b></div>
+        <div className="d-panel d-stat"><small>Completed</small><b className="d-num">{stats?.completed ?? "…"}</b></div>
+        <div className="d-panel d-stat"><small>Drafts</small><b className="d-num">{stats?.drafts ?? "…"}</b></div>
+      </div>
+      <section className="d-panel">
+        <div className="d-panel-head">
+          <div><h3>All agreements</h3></div>
+          <div className="d-btn-row">
+            <button type="button" className="d-btn is-sm" onClick={() => setView("verify")}><ShieldCheck size={15} /> Verify a PDF</button>
+            <button type="button" className="d-btn is-sm" onClick={() => setView("settings")}><Settings size={15} /> Settings</button>
+            <button type="button" className="d-btn is-sm is-primary" onClick={() => { setEditing(null); setView("create"); }}><FilePlus2 size={15} /> New agreement</button>
+          </div>
+        </div>
+        <div className="d-panel-body">
+          <label className="d-field"><span className="sr-only">Search</span><div style={{ position: "relative" }}><Search size={16} style={{ position: "absolute", left: 12, top: 13, opacity: .6 }} aria-hidden="true" /><input style={{ paddingLeft: 36 }} placeholder="Search by name, email, company or reference" value={query} onChange={(e) => setQuery(e.target.value)} /></div></label>
+          <div className="d-chips" style={{ margin: "12px 0" }}>{FILTERS.map(([k, label]) => <button type="button" key={k} className={cx("d-chip", filter === k && "is-on")} aria-pressed={filter === k} onClick={() => setFilter(k)}>{label}</button>)}</div>
+          {loading ? <p>Loading…</p> : shown.length ? (
+            <div className="d-table-wrap"><table className="d-table">
+              <thead><tr>{["Agreement", "Recipient", "Type", "Status", "Value", "Updated"].map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
+              <tbody>{shown.map((r) => (
+                <tr key={r.id} onClick={() => { setSelected(r.id); setView("detail"); }} style={{ cursor: "pointer" }}>
+                  <td><button type="button" className="d-btn is-quiet is-sm" onClick={() => { setSelected(r.id); setView("detail"); }}><b>{r.reference}</b></button><br /><small>{r.title}</small></td>
+                  <td>{r.recipient_name}<br /><small>{r.recipient_email}</small></td>
+                  <td>{r.category === "partner" ? "Partner" : "Client"}</td>
+                  <td><Pill status={r.status} /></td>
+                  <td>{fmtMoney(r.project_value_cents)}</td>
+                  <td>{fmtDate(r.updated_at)}</td>
+                </tr>))}</tbody>
+            </table></div>
+          ) : <div className="d-empty"><FileSignature size={28} aria-hidden="true" /><p>No agreements here yet.</p></div>}
+        </div>
+      </section>
+    </>
+  );
+}
+
+function Field({ def, value, onChange }) {
+  const common = { value: value ?? "", onChange: (e) => onChange(e.target.value) };
+  if (def.type === "longtext") return <label className="d-field"><span>{def.label}</span><textarea rows={3} {...common} />{def.help && <small>{def.help}</small>}</label>;
+  if (def.type === "select") return <label className="d-field"><span>{def.label}</span><select {...common}>{def.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>{def.help && <small>{def.help}</small>}</label>;
+  if (def.type === "checkbox") return <label className="d-check"><input type="checkbox" checked={value === "yes"} onChange={(e) => onChange(e.target.checked ? "yes" : "no")} /><span><b>{def.label}</b>{def.help && <small style={{ display: "block", opacity: .8 }}>{def.help}</small>}</span></label>;
+  if (def.type === "multiselect") { const list = Array.isArray(value) ? value : []; return <fieldset className="d-choice"><legend>{def.label}</legend><div className="d-chips">{def.options.map((o) => <button type="button" key={o.value} className={cx("d-chip", list.includes(o.value) && "is-on")} aria-pressed={list.includes(o.value)} onClick={() => onChange(list.includes(o.value) ? list.filter((v) => v !== o.value) : [...list, o.value])}>{list.includes(o.value) && <Check size={14} />}{o.label}</button>)}</div></fieldset>; }
+  return <label className="d-field"><span>{def.label}{def.required && <em>*</em>}</span><input type={def.type === "email" ? "email" : def.type === "date" ? "date" : "text"} inputMode={def.type === "money" || def.type === "number" ? "decimal" : undefined} {...common} />{def.help && <small>{def.help}</small>}</label>;
+}
+
+function AgreementForm({ initial, onCancel, onSaved }) {
+  const [cfg, setCfg] = useState(null);
+  const [mode, setMode] = useState(initial ? "template" : "template"); // template | upload
+  const [kind, setKind] = useState(initial?.kind || "client_website");
+  const [inputs, setInputs] = useState(initial?.variables || {});
+  const [upload, setUpload] = useState({ title: "", category: "client", name: "", email: "", file: null });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => { signCall("admin", "form-config").then((r) => (r.ok ? setCfg(r) : setError(r.error))); }, []);
+
+  const defs = useMemo(() => {
+    if (!cfg) return [];
+    const list = kind === "client_website" ? cfg.clientVariables : cfg.partnerVariables;
+    return list.filter((d) => d.type !== "tiers").map((d) => (d.key === "commission_preset" ? { ...d, options: d.options.filter((o) => o.value !== "custom") } : d));
+  }, [cfg, kind]);
+  const value = (d) => (d.key in inputs ? inputs[d.key] : d.default ?? (d.type === "multiselect" ? [] : ""));
+  const set = (key, v) => setInputs((cur) => {
+    const next = { ...cur, [key]: v };
+    if (key === "package" && cfg?.packages[v]?.priceCents && !cur.development_price) next.development_price = (cfg.packages[v].priceCents / 100).toFixed(2);
+    return next;
+  });
+  const groups = useMemo(() => defs.reduce((acc, d) => ({ ...acc, [d.group]: [...(acc[d.group] || []), d] }), {}), [defs]);
+
+  const save = async () => {
+    setBusy(true); setError("");
+    const filled = Object.fromEntries(defs.map((d) => [d.key, value(d)]));
+    const res = initial ? await signCall("admin", "update", { id: initial.id, inputs: filled }) : await signCall("admin", "create", { kind, inputs: filled });
+    setBusy(false);
+    if (res.ok) onSaved(res.agreement.id); else setError(res.error || res.message);
+  };
+  const saveUpload = async () => {
+    if (!upload.file) return setError("Choose a PDF first.");
+    if (upload.file.size > 3 * 1024 * 1024) return setError("Please choose a PDF under 3 MB.");
+    setBusy(true); setError("");
+    const buf = new Uint8Array(await upload.file.arrayBuffer());
+    let bin = ""; buf.forEach((b) => { bin += String.fromCharCode(b); });
+    const res = await signCall("admin", "create-upload", { title: upload.title, category: upload.category, recipient: { name: upload.name, email: upload.email }, pdfBase64: btoa(bin) });
+    setBusy(false);
+    if (res.ok) onSaved(res.agreement.id); else setError(res.error || res.message);
+  };
+
+  return (
+    <>
+      <div className="d-page-head"><h2>{initial ? `Edit ${initial.reference}` : "New agreement"}</h2><p>Nothing is sent to the recipient until you press Send on the next screen.</p></div>
+      {error && <div className="d-notice is-stop" role="alert">{error}</div>}
+      {!initial && <div className="d-chips" role="tablist" aria-label="How to create"><button type="button" className={cx("d-chip", mode === "template" && "is-on")} onClick={() => setMode("template")}>From a Milink template</button><button type="button" className={cx("d-chip", mode === "upload" && "is-on")} onClick={() => setMode("upload")}><Upload size={14} /> Upload my own PDF</button></div>}
+      {mode === "upload" && !initial ? (
+        <section className="d-panel"><div className="d-panel-body d-fields">
+          <label className="d-field"><span>Title<em>*</em></span><input value={upload.title} onChange={(e) => setUpload({ ...upload, title: e.target.value })} /></label>
+          <label className="d-field"><span>Type</span><select value={upload.category} onChange={(e) => setUpload({ ...upload, category: e.target.value })}><option value="client">Client agreement</option><option value="partner">Partner agreement</option></select></label>
+          <div className="d-fields d-fields-2">
+            <label className="d-field"><span>Recipient name<em>*</em></span><input value={upload.name} onChange={(e) => setUpload({ ...upload, name: e.target.value })} /></label>
+            <label className="d-field"><span>Recipient email<em>*</em></span><input type="email" value={upload.email} onChange={(e) => setUpload({ ...upload, email: e.target.value })} /></label>
+          </div>
+          <label className="d-field"><span>PDF file (up to 3 MB)<em>*</em></span><input type="file" accept="application/pdf" onChange={(e) => setUpload({ ...upload, file: e.target.files?.[0] || null })} /><small>Your pages stay exactly as they are; Milink adds a signature page at the end.</small></label>
+        </div><div className="d-panel-foot d-foot-actions"><button type="button" className="d-btn" onClick={onCancel}>Cancel</button><button type="button" className="d-btn is-primary" disabled={busy} onClick={saveUpload}>{busy ? "Saving…" : "Save draft"}</button></div></section>
+      ) : !cfg ? <p>Loading…</p> : (
+        <>
+          {!initial && <label className="d-field"><span>Agreement type</span><select value={kind} onChange={(e) => { setKind(e.target.value); setInputs({}); }}><option value="client_website">Client: website design and development</option><option value="partner_sales">Partner: sales and business development</option></select></label>}
+          {Object.entries(groups).map(([group, list]) => (
+            <section className="d-panel" key={group}>
+              <div className="d-panel-head"><div><h3>{group}</h3></div></div>
+              <div className="d-panel-body d-fields">{list.map((d) => <Field key={d.key} def={d} value={value(d)} onChange={(v) => set(d.key, v)} />)}</div>
+            </section>
+          ))}
+          <div className="d-btn-row"><button type="button" className="d-btn" onClick={onCancel}>Cancel</button><button type="button" className="d-btn is-primary" disabled={busy} onClick={save}>{busy ? "Saving…" : "Save draft and preview"}</button></div>
+        </>
+      )}
+    </>
+  );
+}
+
+function AgreementDetail({ id, onBack, onEdit, say, notice }) {
+  const [d, setD] = useState(null);
+  const [busy, setBusy] = useState("");
+  const [sign, setSign] = useState(false);
+  const [sig, setSig] = useState(null);
+  const [link, setLink] = useState("");
+  const [msg, setMsg] = useState(null);
+  const load = useCallback(async () => { const r = await signCall("admin", "detail", { id }); if (r.ok) setD(r); else setMsg({ text: r.error, tone: "stop" }); }, [id]);
+  useEffect(() => { load(); }, [load]);
+
+  const act = async (action, body = {}, ok = "Done.") => {
+    setBusy(action); setMsg(null);
+    const r = await signCall("admin", action, { id, ...body });
+    setBusy("");
+    if (r.ok) { setMsg({ text: ok, tone: "go" }); if (r.link) setLink(r.link); await load(); } else setMsg({ text: r.error || r.message, tone: "stop" });
+    return r;
+  };
+  const openFile = async (kind) => { const r = await signCall("admin", "download-url", { id, kind }); if (r.ok) window.open(r.url, "_blank", "noopener"); else setMsg({ text: r.error, tone: "stop" }); };
+  const preview = async () => { const r = await signCall("admin", "preview-pdf", { id }, { raw: true }); if (r.ok) window.open(URL.createObjectURL(r.blob), "_blank", "noopener"); else setMsg({ text: r.error, tone: "stop" }); };
+
+  if (!d) return <><button type="button" className="d-btn is-sm" onClick={onBack}>Back</button><p>{msg?.text || "Loading…"}</p></>;
+  const a = d.agreement;
+  const can = { edit: ["draft", "ready_to_send"].includes(a.status), send: ["draft", "ready_to_send"].includes(a.status), resend: ["sent", "viewed"].includes(a.status), countersign: a.status === "awaiting_milink", cancel: ["draft", "ready_to_send", "sent", "viewed", "awaiting_milink"].includes(a.status), archive: ["completed", "cancelled", "declined", "expired", "draft"].includes(a.status) && !a.archived_at };
+  return (
+    <>
+      <div className="d-btn-row"><button type="button" className="d-btn is-sm" onClick={onBack}>← All agreements</button></div>
+      <div className="d-page-head"><h2>{a.title}</h2><p>{a.reference} · {a.category === "partner" ? "Partner" : "Client"} · <Pill status={a.status} /></p></div>
+      {(msg || notice) && <div className={cx("d-notice", `is-${(msg || notice).tone}`)} role="status">{(msg || notice).text}</div>}
+      {link && <div className="d-notice is-wait">New signing link (copy it now, it is shown once): <code style={{ wordBreak: "break-all" }}>{link}</code> <button type="button" className="d-btn is-sm" onClick={() => navigator.clipboard?.writeText(link)}><Copy size={14} /> Copy</button></div>}
+      {!d.chain.ok && <div className="d-notice is-stop" role="alert">The audit trail failed its integrity check at event {d.chain.brokenAt}. Do not rely on this record.</div>}
+      <section className="d-panel"><div className="d-panel-head"><h3>Actions</h3></div><div className="d-panel-body d-btn-row">
+        <button type="button" className="d-btn is-sm" onClick={preview}><Eye size={15} /> Preview PDF</button>
+        {can.edit && a.source === "template" && <button type="button" className="d-btn is-sm" onClick={() => onEdit(a)}>Edit draft</button>}
+        {can.send && <button type="button" className="d-btn is-sm is-primary" disabled={busy === "send"} onClick={() => confirm(`Send this agreement to ${a.recipient_email}? After sending, its text can no longer be changed.`) && act("send", {}, "Sent for signature.")}><Send size={15} /> Send for signature</button>}
+        {can.resend && <><button type="button" className="d-btn is-sm" onClick={() => act("resend", {}, "Invitation resent with a new link.")}><RefreshCw size={15} /> Resend</button><button type="button" className="d-btn is-sm" onClick={() => act("remind", {}, "Reminder sent.")}>Send reminder</button><button type="button" className="d-btn is-sm" onClick={() => act("copy-link", {}, "New link created. The previous link no longer works.")}><Copy size={15} /> New link</button></>}
+        {can.countersign && <button type="button" className="d-btn is-sm is-primary" onClick={() => setSign(true)}><FileSignature size={15} /> Review and countersign</button>}
+        {a.status === "completed" && <><button type="button" className="d-btn is-sm" onClick={() => openFile("final")}><Download size={15} /> Signed PDF</button><button type="button" className="d-btn is-sm" onClick={() => openFile("certificate")}><Download size={15} /> Certificate</button></>}
+        {can.cancel && <button type="button" className="d-btn is-sm is-danger" onClick={() => confirm("Cancel this agreement? The signing link will stop working.") && act("cancel", {}, "Agreement cancelled.")}><Ban size={15} /> Cancel</button>}
+        {can.archive && <button type="button" className="d-btn is-sm" onClick={() => act("archive", {}, "Archived.")}><Archive size={15} /> Archive</button>}
+        {a.source === "template" && <button type="button" className="d-btn is-sm" onClick={async () => { const r = await act("duplicate", {}, "A copy was created as a draft."); if (r.ok) onEdit(r.agreement); }}>Duplicate</button>}
+      </div></section>
+      {sign && (
+        <section className="d-panel"><div className="d-panel-head"><div><h3>Countersign for Milink</h3><p>You are signing as Milink Digital Agency, Authorized Representative. Both signed PDFs go to {a.recipient_email} and to you.</p></div></div>
+          <div className="d-panel-body"><SignaturePad typedName="Milink Digital Agency" onChange={setSig} />
+            <div className="d-btn-row" style={{ marginTop: 12 }}><button type="button" className="d-btn is-primary" disabled={!sig || busy === "countersign"} onClick={async () => { const r = await act("countersign", { signature: sig, name: "Milink Digital Agency" }, "Completed. The signed PDF and certificate were emailed."); if (r.ok) setSign(false); }}>{busy === "countersign" ? "Signing…" : "Sign and complete"}</button><button type="button" className="d-btn" onClick={() => setSign(false)}>Cancel</button></div></div></section>
+      )}
+      <div className="d-split">
+        <section className="d-panel"><div className="d-panel-head"><h3>Details</h3></div><div className="d-panel-body"><dl className="d-deflist">
+          <div><dt>Recipient</dt><dd>{a.recipient_name} · {a.recipient_email}</dd></div>
+          {a.company_name && <div><dt>Company</dt><dd>{a.company_name}</dd></div>}
+          {a.project_value_cents != null && <div><dt>Project value</dt><dd>{fmtMoney(a.project_value_cents)}</dd></div>}
+          <div><dt>Sent</dt><dd>{fmtDate(a.sent_at) || "Not sent"}</dd></div>
+          <div><dt>Link expires</dt><dd>{fmtDate(a.expires_at) || "n/a"}</dd></div>
+          {a.completed_at && <div><dt>Completed</dt><dd>{fmtDate(a.completed_at)}</dd></div>}
+          {a.decline_reason && <div><dt>Decline reason</dt><dd>{a.decline_reason}</dd></div>}
+          {a.final_sha256 && <div><dt>Signed PDF SHA-256</dt><dd style={{ wordBreak: "break-all", fontSize: 12 }}>{a.final_sha256}</dd></div>}
+          {a.content_hash && <div><dt>Content SHA-256</dt><dd style={{ wordBreak: "break-all", fontSize: 12 }}>{a.content_hash}</dd></div>}
+        </dl></div></section>
+        <section className="d-panel"><div className="d-panel-head"><h3>Signers</h3></div><div className="d-panel-body"><ul className="d-list">{d.signers.map((s) => <li key={s.id}><b>{s.role === "milink" ? "Milink" : a.category === "partner" ? "Partner" : "Client"}</b>: {s.name}<br /><small>{s.signed_at ? `Signed ${fmtDate(s.signed_at)} (${s.signature_method})` : "Not signed yet"}{s.email_verified_at ? ` · email verified ${fmtDate(s.email_verified_at)}` : ""}</small></li>)}</ul></div></section>
+      </div>
+      <section className="d-panel"><div className="d-panel-head"><h3>Activity</h3></div><div className="d-panel-body"><ol className="d-timeline">{d.events.map((e) => <li key={e.id}><b>{e.label}</b><br /><small>{fmtDate(e.created_at)} · {e.actor_label || e.actor_type}</small></li>)}</ol></div></section>
+      <section className="d-panel"><div className="d-panel-head"><h3>Emails</h3></div><div className="d-panel-body">{d.emails.length ? <ul className="d-list">{d.emails.map((e) => <li key={e.id}>{e.subject}<br /><small>{e.to_email} · {e.status}{e.status === "failed" ? ` (${e.attempts} tries, will retry)` : ""}</small></li>)}</ul> : <p>No emails yet.</p>}</div></section>
+    </>
+  );
+}
+
+function VerifyPdf({ onBack }) {
+  const [res, setRes] = useState(null);
+  const check = async (file) => {
+    if (!file) return;
+    if (file.size > 3 * 1024 * 1024) return setRes({ error: "Please choose a PDF under 3 MB." });
+    const buf = new Uint8Array(await file.arrayBuffer());
+    let bin = ""; buf.forEach((b) => { bin += String.fromCharCode(b); });
+    setRes(await signCall("admin", "verify-pdf", { pdfBase64: btoa(bin) }));
+  };
+  return (
+    <>
+      <button type="button" className="d-btn is-sm" onClick={onBack}>← All agreements</button>
+      <div className="d-page-head"><h2>Verify a signed PDF</h2><p>Checks that a PDF is byte-for-byte the signed copy or certificate Milink Sign produced. Any change to the file, even one character, makes it fail.</p></div>
+      <section className="d-panel"><div className="d-panel-body d-fields">
+        <label className="d-field"><span>Choose a PDF</span><input type="file" accept="application/pdf" onChange={(e) => check(e.target.files?.[0])} /></label>
+        {res?.error && <div className="d-notice is-stop">{res.error}</div>}
+        {res?.ok && (res.match ? <div className="d-notice is-go" role="status">Match. This is the {res.kind === "certificate" ? "certificate of completion" : "signed agreement"} for {res.reference} ({res.title}), status {res.status}.</div> : <div className="d-notice is-stop" role="status">No match. This file is not a copy Milink Sign produced, or it was changed after signing.</div>)}
+        {res?.hash && <small style={{ wordBreak: "break-all" }}>SHA-256: {res.hash}</small>}
+      </div></section>
+    </>
+  );
+}
+
+function SignSettings({ onBack }) {
+  const [s, setS] = useState(null);
+  const [msg, setMsg] = useState(null);
+  useEffect(() => { signCall("admin", "settings-get").then((r) => r.ok && setS(r.settings)); }, []);
+  const save = async () => {
+    const r = await signCall("admin", "settings-save", { settings: { display_name: s.display_name, legal_entity: s.legal_entity, rep_title: s.rep_title, milink_email: s.milink_email, initial_percent: s.initial_percent, hosting_default_cents: Math.round(Number(s.hosting_dollars ?? s.hosting_default_cents / 100) * 100), link_expiry_days: s.link_expiry_days, notify_emails: s.notify_text ?? s.notify_emails.join(", ") } });
+    setMsg(r.ok ? { text: "Settings saved.", tone: "go" } : { text: r.error, tone: "stop" });
+    if (r.ok) setS(r.settings);
+  };
+  if (!s) return <p>Loading…</p>;
+  const f = (key, label, extra = {}) => <label className="d-field"><span>{label}</span><input value={s[key] ?? ""} onChange={(e) => setS({ ...s, [key]: e.target.value })} {...extra} /></label>;
+  return (
+    <>
+      <button type="button" className="d-btn is-sm" onClick={onBack}>← All agreements</button>
+      <div className="d-page-head"><h2>Agreement settings</h2><p>Defaults used when you create agreements. Existing agreements are never changed.</p></div>
+      {msg && <div className={cx("d-notice", `is-${msg.tone}`)} role="status">{msg.text}</div>}
+      <section className="d-panel"><div className="d-panel-body d-fields">
+        {f("display_name", "Name shown to recipients")}
+        {f("legal_entity", "Legal entity on agreements")}
+        {f("rep_title", "Milink signer title")}
+        {f("milink_email", "Milink contact email")}
+        <div className="d-fields d-fields-2">
+          {f("initial_percent", "Default initial payment (%)", { inputMode: "decimal" })}
+          <label className="d-field"><span>Default first-year hosting and domain (CAD)</span><input inputMode="decimal" value={s.hosting_dollars ?? (s.hosting_default_cents / 100).toFixed(2)} onChange={(e) => setS({ ...s, hosting_dollars: e.target.value })} /></label>
+          {f("link_expiry_days", "Signing link valid for (days)", { inputMode: "numeric" })}
+        </div>
+        <label className="d-field"><span>Send status emails to (comma separated)</span><input value={s.notify_text ?? s.notify_emails.join(", ")} onChange={(e) => setS({ ...s, notify_text: e.target.value })} /></label>
+        <div className="d-btn-row"><button type="button" className="d-btn is-primary" onClick={save}>Save settings</button></div>
+      </div></section>
+    </>
+  );
+}

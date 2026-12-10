@@ -1,0 +1,59 @@
+/* Milink Sign: guest signing page and shared signature pad. Colours match the Milink dashboard (--d-brand blue, navy text). */
+.ms-page { --ms-ink: #0b1b3a; --ms-muted: #5b6b86; --ms-line: #d9e1ee; --ms-brand: #1f6fff; --ms-brand-soft: #e8f0ff; --ms-go: #17935c; --ms-stop: #d6424a; min-height: 100vh; background: #f4f7fc; color: var(--ms-ink); font-family: var(--font-dm-sans), "DM Sans", system-ui, sans-serif; }
+.ms-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px clamp(16px, 4vw, 40px); background: #fff; border-bottom: 1px solid var(--ms-line); }
+.ms-brand { font-family: var(--font-syne), "Syne", system-ui, sans-serif; font-weight: 800; font-size: 20px; letter-spacing: -.01em; color: var(--ms-ink); text-decoration: none; }
+.ms-brand b { color: var(--ms-brand); }
+.ms-secure { font-size: 12.5px; color: var(--ms-muted); display: inline-flex; align-items: center; gap: 6px; }
+.ms-wrap { max-width: 860px; margin: 0 auto; padding: clamp(18px, 4vw, 36px) clamp(14px, 4vw, 24px) 64px; display: grid; gap: 18px; }
+.ms-card { background: #fff; border: 1px solid var(--ms-line); border-radius: 18px; padding: clamp(18px, 3vw, 28px); box-shadow: 0 8px 24px rgb(11 27 58 / .05); }
+.ms-card h1 { font-family: var(--font-syne), "Syne", system-ui, sans-serif; font-size: clamp(22px, 4vw, 30px); line-height: 1.15; margin: 0 0 8px; }
+.ms-card h2 { font-size: 18px; margin: 0 0 6px; }
+.ms-card p { color: var(--ms-muted); line-height: 1.6; margin: 6px 0; }
+.ms-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13.5px; color: var(--ms-muted); margin-top: 10px; }
+.ms-meta b { color: var(--ms-ink); font-weight: 600; }
+.ms-steps { display: flex; gap: 8px; font-size: 13px; color: var(--ms-muted); flex-wrap: wrap; }
+.ms-steps span { padding: 5px 12px; border-radius: 999px; background: #fff; border: 1px solid var(--ms-line); }
+.ms-steps span.is-on { background: var(--ms-brand-soft); border-color: #b9d0ff; color: var(--ms-brand); font-weight: 700; }
+.ms-steps span.is-done { color: var(--ms-go); border-color: #bfe6d3; }
+.ms-field { display: grid; gap: 6px; margin: 14px 0; }
+.ms-field > span { font-weight: 600; font-size: 14px; }
+.ms-input { width: 100%; box-sizing: border-box; padding: 13px 14px; border: 1px solid var(--ms-line); border-radius: 12px; font: inherit; font-size: 16px; background: #fff; color: var(--ms-ink); }
+.ms-input:focus { outline: none; border-color: var(--ms-brand); box-shadow: 0 0 0 3px rgb(31 111 255 / .25); }
+.ms-code { letter-spacing: .5em; font-size: 24px; text-align: center; font-variant-numeric: tabular-nums; max-width: 260px; }
+.ms-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 22px; border-radius: 12px; border: 1px solid var(--ms-line); background: #fff; color: var(--ms-ink); font: inherit; font-weight: 700; cursor: pointer; text-decoration: none; }
+.ms-btn.is-primary { background: var(--ms-brand); border-color: var(--ms-brand); color: #fff; }
+.ms-btn.is-danger { color: var(--ms-stop); }
+.ms-btn[disabled] { opacity: .55; cursor: not-allowed; }
+.ms-btn:focus-visible, .ms-tab:focus-visible, .ms-link:focus-visible { outline: 3px solid rgb(31 111 255 / .45); outline-offset: 2px; }
+.ms-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.ms-link { background: none; border: 0; padding: 0; color: var(--ms-brand); font: inherit; text-decoration: underline; cursor: pointer; }
+.ms-alert { padding: 12px 14px; border-radius: 12px; font-size: 14.5px; margin: 12px 0; }
+.ms-alert.is-error { background: #fdecee; color: #8f1d26; border: 1px solid #f5c2c7; }
+.ms-alert.is-ok { background: #e6f6ee; color: #0d6a40; border: 1px solid #b8e2cd; }
+.ms-alert.is-info { background: var(--ms-brand-soft); color: #174ba8; border: 1px solid #c4d7ff; }
+.ms-doc { background: #fff; border: 1px solid var(--ms-line); border-radius: 18px; padding: clamp(18px, 4vw, 40px); max-height: 70vh; overflow: auto; line-height: 1.65; }
+.ms-doc .ms-sub { margin: 0 0 4px; font-weight: 600; color: var(--ms-muted); }
+.ms-doc h3 { font-size: 16px; margin: 22px 0 6px; color: var(--ms-ink); }
+.ms-doc h3:first-child { margin-top: 0; }
+.ms-doc p, .ms-doc li { color: #26344f; font-size: 15px; }
+.ms-doc table { width: 100%; table-layout: auto; border-collapse: collapse; margin: 10px 0; font-size: 14px; }
+.ms-doc th, .ms-doc td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--ms-line); vertical-align: top; }
+.ms-doc th { color: var(--ms-muted); font-size: 12.5px; }
+.ms-doc .ms-kv th { width: 34%; color: var(--ms-muted); font-weight: 600; }
+.ms-doc .ms-note { background: var(--ms-brand-soft); border-radius: 10px; padding: 10px 12px; font-size: 13.5px; color: #174ba8; }
+.ms-tabs { display: inline-flex; border: 1px solid var(--ms-line); border-radius: 12px; overflow: hidden; margin: 6px 0 10px; }
+.ms-tab { padding: 10px 18px; border: 0; background: #fff; font: inherit; font-weight: 600; cursor: pointer; color: var(--ms-muted); }
+.ms-tab.is-on { background: var(--ms-brand-soft); color: var(--ms-brand); }
+.ms-pad { width: 100%; height: 170px; border: 1.5px dashed #aab9d3; border-radius: 12px; background: #fff; touch-action: none; cursor: crosshair; display: block; }
+.ms-typed { font-family: "Snell Roundhand", "Segoe Script", "Brush Script MT", cursive; font-size: 38px; padding: 20px 14px; border: 1.5px dashed #aab9d3; border-radius: 12px; min-height: 58px; color: var(--ms-ink); overflow-wrap: anywhere; }
+.ms-check { display: flex; gap: 10px; align-items: flex-start; font-size: 14.5px; line-height: 1.5; margin: 16px 0; }
+.ms-check input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--ms-brand); flex: none; }
+.ms-done { text-align: center; padding: 18px 0; }
+.ms-done svg { color: var(--ms-go); }
+@media (max-width: 520px) { .ms-btn { width: 100%; } .ms-secure { display: none; } }
+@media (prefers-reduced-motion: reduce) { .ms-page * { transition: none !important; animation: none !important; } }
+/* Dashboard use of the same pad */
+.d-app .ms-pad, .d-app .ms-typed { background: #fff; color: #0b1b3a; }
+.d-app .ms-tabs { border-color: var(--d-line-strong); }
+.d-app .ms-tab { background: var(--d-surface); color: var(--d-text-2); }
+.d-app .ms-tab.is-on { background: var(--d-brand-soft); color: var(--d-brand); }
