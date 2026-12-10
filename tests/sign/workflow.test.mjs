@@ -247,3 +247,19 @@ test("no personal email address appears in contracts or in any email; mail is se
   assert.ok(!/miladmo68|miladmhd89|milinkagency|miladweb\.com|@gmail\./i.test(everything), "a personal address leaked");
   assert.ok(ctx.sent.length >= 5 && ctx.sent.every((m) => m.fromEmail === "info@milink.ca"));
 });
+
+test("Preview PDF shows signatures as they happen and the saved signed copy once complete", async () => {
+  const ctx = setup();
+  const { wf, store } = ctx;
+  const { id, raw, session } = await toSigned(ctx);
+  const text = async (bytes) => { const { PDFDocument } = await import("pdf-lib"); const doc = await PDFDocument.load(bytes); return doc.getPageCount(); };
+  const blank = await wf.previewPdf(id);
+  await wf.signAsRecipient(raw, session, { typedName: "Jane Doe", signature: { method: "draw", dataUrl: PNG }, consent: true });
+  const afterRecipient = await wf.previewPdf(id);
+  assert.notDeepEqual(Buffer.from(afterRecipient), Buffer.from(blank), "recipient signature must appear in the preview");
+  assert.ok(afterRecipient.length > blank.length);
+  await wf.countersign(id, { actor: { id: "a" }, signature: { method: "type" }, name: "Milink Digital Agency" });
+  const a = await store.get("sign_agreements", id);
+  assert.deepEqual(Buffer.from(await wf.previewPdf(id)), Buffer.from(await store.getFile(a.final_pdf_path)));
+  assert.ok((await text(blank)) >= 1);
+});

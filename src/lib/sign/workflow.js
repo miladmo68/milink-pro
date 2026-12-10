@@ -308,6 +308,8 @@ export function createWorkflow({ store, mailer, appUrl = BUSINESS.url, now = () 
     return r;
   }
 
+  const signatureOf = async (s) => ({ name: s.signed_name || s.name, signedAt: s.signed_at, method: s.signature_method, imageBytes: s.signature_path ? await store.getFile(s.signature_path) : null });
+
   async function currentPdf(a, settings, signatures) {
     const parties = { recipient: { name: a.recipient_name, email: a.recipient_email, title_line: a.company_name || "", heading: a.category === "partner" ? "Partner" : "Client" }, milink: { name: "", title_line: settings.rep_title, email: settings.milink_email } };
     if (a.source === "upload") {
@@ -414,8 +416,7 @@ export function createWorkflow({ store, mailer, appUrl = BUSINESS.url, now = () 
     const rec = signers.find((s) => s.role === "recipient");
     const mil = signers.find((s) => s.role === "milink");
     if (!rec?.signed_at || !mil?.signed_at) return fail("invalid_state", "Both signatures are needed first.");
-    const sigFor = async (s) => ({ name: s.signed_name || s.name, signedAt: s.signed_at, method: s.signature_method, imageBytes: s.signature_path ? await store.getFile(s.signature_path) : null });
-    const finalBytes = await currentPdf(a, settings, { recipient: await sigFor(rec), milink: await sigFor(mil) });
+    const finalBytes = await currentPdf(a, settings, { recipient: await signatureOf(rec), milink: await signatureOf(mil) });
     const finalHash = sha256Hex(Buffer.from(finalBytes));
     const events = await store.listEvents(id);
     const certBytes = await renderCertificatePdf({
@@ -534,8 +535,17 @@ export function createWorkflow({ store, mailer, appUrl = BUSINESS.url, now = () 
 
   async function previewPdf(id) {
     const a = await store.get("sign_agreements", id);
-    if (!a) return null;
-    return currentPdf(a, await loadSettings(store), {});
+    if (!a || a.deleted_at) return null;
+    // Fully signed: show the stored signed copy itself.
+    if (a.status === "completed" && a.final_pdf_path) { const saved = await store.getFile(a.final_pdf_path); if (saved) return saved; }
+    // Otherwise show whatever has been signed so far (name, signature and date), blank lines for the rest.
+    const signers = await store.list("sign_signers", { agreement_id: id });
+    const signatures = {};
+    for (const role of ["recipient", "milink"]) {
+      const signer = signers.find((x) => x.role === role);
+      if (signer?.signed_at) signatures[role] = await signatureOf(signer);
+    }
+    return currentPdf(a, await loadSettings(store), signatures);
   }
 
   /** Checks an uploaded PDF against the fingerprints Milink Sign recorded when it generated the signed copy. */

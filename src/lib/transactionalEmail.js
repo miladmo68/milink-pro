@@ -35,5 +35,5 @@ export async function sendWithSmtp({ to, subject, html, text, fromName = "MiLink
     return { mocked: true };
   }
   const transport = nodemailer.createTransport({ host: process.env.SMTP_HOST || "smtp.gmail.com", port: Number(process.env.SMTP_PORT) || 465, secure: true, auth: { user: process.env.SMTP_USER, pass: smtpPassword } });
-  return transport.sendMail({ from: `"${fromName}" <${fromEmail || process.env.SMTP_USER}>`, replyTo: process.env.REPLY_TO_EMAIL || "info@milink.ca", to, subject, text, html, attachments, headers: { "X-Entity-Ref-ID": randomUUID(), "X-Priority": "3", Precedence: "bulk" } });
+  return transport.sendMail({ from: `"${fromName}" <${fromEmail || process.env.SMTP_FROM_EMAIL || "info@milink.ca"}>`, replyTo: process.env.REPLY_TO_EMAIL || "info@milink.ca", to, subject, text, html, attachments, headers: { "X-Entity-Ref-ID": randomUUID(), "X-Priority": "3", Precedence: "bulk" } });
 }
