@@ -298,16 +298,21 @@ function AdminWorkspace({ currentTab, onNavigate }) {
 }
 
 function ProjectsBoard({ briefs, onOpen }) {
-  const groups=[["Drafts",["draft"],"Clients still writing their brief"],["New",["submitted","reviewing"],"Read the brief and send a proposal"],["Proposal sent",["proposal_sent"],"Waiting for the client to sign or pay"],["Building",["in_progress","client_review"],"In progress or with the client for review"],["Live",["completed"],"Launched"]];
+  const groups=[["Drafts",["draft"],"Clients still writing their brief","muted"],["New",["submitted","reviewing"],"Read the brief and send a proposal","brand"],["Proposal sent",["proposal_sent"],"Waiting for the client to sign or pay","wait"],["Building",["in_progress","client_review"],"In progress or with the client for review","info"],["Live",["completed"],"Launched","go"]];
   const [tab,setTab]=useState("New");
   const desktop=useIsDesktop();
   const shown=desktop?groups:groups.filter(([label])=>label===tab);
-  return <div className="d-page">
+  const inStage=states=>briefs.filter(brief=>states.includes(brief.status||"draft")).sort((a,b)=>new Date(b.updated_at||0)-new Date(a.updated_at||0));
+  return <div className="d-page d-page-wide">
     <div className="d-page-head"><h2>Projects</h2><p>{briefs.length} project{briefs.length===1?"":"s"} by stage. Open one to work on it.</p></div>
-    {!desktop&&<div className="d-segment" role="tablist" aria-label="Project stage">{groups.map(([label,states])=><button type="button" role="tab" key={label} aria-selected={tab===label} onClick={()=>setTab(label)}>{label}<span className="d-num">{briefs.filter(brief=>states.includes(brief.status||"draft")).length}</span></button>)}</div>}
-    <div className="d-board">{shown.map(([label,states,hint])=>{const items=briefs.filter(brief=>states.includes(brief.status||"draft")).sort((a,b)=>new Date(b.updated_at||0)-new Date(a.updated_at||0));return <section className="d-panel d-board-col" key={label} aria-label={label}>
-      <div className="d-panel-head"><div><h3>{label} <span className="d-num d-muted-count">{items.length}</span></h3><p>{hint}</p></div></div>
-      {items.length?<ul className="d-list">{items.map(brief=><li key={brief.id}><button type="button" className="d-row" onClick={()=>onOpen(brief.client,brief)}><span className="d-avatar is-square">{initials(brief.business_name||brief.client?.full_name||brief.client?.email)}</span><span className="d-row-main"><b>{brief.business_name||"Untitled project"}</b><small>{brief.client?.full_name||brief.client?.email} · {relativeTime(brief.updated_at||brief.created_at)}</small>{brief.health&&brief.health.level!=="neutral"&&brief.health.level!=="on_track"&&<small className="d-board-health"><ProjectHealthBadge health={brief.health}/></small>}</span><ChevronRight size={16}/></button></li>)}</ul>:<p className="d-board-empty">Nothing here.</p>}
+    {!desktop&&<div className="d-segment" role="tablist" aria-label="Project stage">{groups.map(([label,states])=><button type="button" role="tab" key={label} aria-selected={tab===label} onClick={()=>setTab(label)}>{label}<span className="d-num">{inStage(states).length}</span></button>)}</div>}
+    <div className="d-lanes">{shown.map(([label,states,hint,tone])=>{const items=inStage(states);return <section className={cx("d-lane",`is-${tone}`)} key={label} aria-label={label}>
+      <header className="d-lane-head"><span className="d-lane-dot" aria-hidden="true"/><h3>{label}</h3><span className="d-lane-count d-num">{items.length}</span><p>{hint}</p></header>
+      {items.length?<ul className="d-lane-list">{items.map(brief=>{const client=brief.client?.full_name||brief.client?.email||"";return <li key={brief.id}><button type="button" className="d-pcard" onClick={()=>onOpen(brief.client,brief)}>
+        <span className="d-pcard-top"><span className="d-avatar is-square" aria-hidden="true">{initials(brief.business_name||client)}</span><b>{brief.business_name||"Untitled project"}</b><ChevronRight size={16} aria-hidden="true"/></span>
+        {client&&<span className="d-pcard-client">{client}</span>}
+        <span className="d-pcard-foot"><span className="d-pcard-time">Updated {relativeTime(brief.updated_at||brief.created_at)}</span><ProjectHealthBadge health={brief.health}/></span>
+      </button></li>;})}</ul>:<p className="d-lane-empty">No projects at this stage.</p>}
     </section>;})}</div>
   </div>;
 }
