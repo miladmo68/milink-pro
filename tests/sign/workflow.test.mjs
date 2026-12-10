@@ -339,8 +339,8 @@ test("partner: taxes excluded, 14-day lead protection, cancellations and refunds
   const { wf } = setup();
   const d = await wf.createDraft({ kind: "partner_sales", inputs: PARTNER });
   const t = JSON.stringify(d.agreement.content);
-  for (const phrase of ["Sales taxes are not revenue", "CAD $1,130", "CAD $1,000 is the revenue used for commission", "is not deducted again", "within **14 calendar days**", "no commission is owed for that project", "non-refundable client deposit that Milink keeps after a cancellation does not earn commission", "recalculated on the eligible net profit", "deducting it from future commission payments", "asking the Partner to repay it", "does not cancel commission legitimately earned", "mandatory applicable law", "7 calendar days"]) assert.ok(t.includes(phrase), phrase);
-  assert.equal(d.agreement.content.template_version, "partner-2026-12-10c");
+  for (const phrase of ["Sales taxes are not revenue", "CAD $1,130", "CAD $1,000 is the revenue used for commission", "is not deducted again", "protected for only **14 calendar days**", "no commission is owed for that project", "non-refundable client deposit that Milink keeps after a cancellation does not earn commission", "recalculated on the eligible net profit", "deducting it from future commission payments", "asking the Partner to repay it", "does not cancel commission legitimately earned", "mandatory applicable law", "7 calendar days"]) assert.ok(t.includes(phrase), phrase);
+  assert.equal(d.agreement.content.template_version, "partner-2026-12-10d");
 });
 
 test("client: non-refundable deposit clause is shown, must be confirmed when signing, and can be switched off", async () => {
@@ -381,4 +381,16 @@ test("partner commission: qualification sets the rate only; earning and payment 
     assert.ok(!/qualifies for commission once/.test(t), "returning clients no longer read as payable on approval");
     for (const phrase of ["No commission is paid on deposits, advance payments, incomplete projects or outstanding client balances", "no commission is owed for that project", "**15 calendar days**", "**14 calendar days**", "earned and payable only under Section 8"]) assert.ok(t.includes(phrase), phrase);
   }
+});
+
+test("partner Section 12: qualified projects survive termination; 14 days is for lead qualification only", async () => {
+  const { wf } = setup();
+  const d = await wf.createDraft({ kind: "partner_sales", inputs: PARTNER });
+  const secs = d.agreement.content.sections;
+  assert.equal(secs.findIndex((s) => s.id === "ending") + 1, 12);
+  const t = JSON.stringify(secs.find((s) => s.id === "ending"));
+  for (const phrase of ["remains eligible for commission even if it is completed after the partnership ends", "earned and payable only when the conditions in Section 8 are met", "protected for only **14 calendar days**", "it is not a deadline for completing projects that have already qualified", "Cancelled, incomplete, unpaid, fully refunded or unprofitable projects do not generate commission", "not commissionable unless separately agreed in writing, except for qualifying protected leads", "7 calendar days' written notice"]) assert.ok(t.includes(phrase), phrase);
+  const all = JSON.stringify(secs);
+  assert.ok(all.includes("**15 calendar days**"));
+  for (const pct of ["15%", "20%"]) assert.ok(all.includes(pct));
 });

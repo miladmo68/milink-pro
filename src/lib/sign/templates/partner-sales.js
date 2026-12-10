@@ -218,7 +218,7 @@ export const partnerComputed = {
 
 export const partnerTemplateBody = {
   kind: "partner_sales",
-  version: "partner-2026-12-10c",
+  version: "partner-2026-12-10d",
   title: "Sales & Business Development Partner Agreement",
   subtitle: "Independent contractor arrangement | Effective {{effective_long}}",
   variables: PARTNER_VARIABLES,
@@ -339,8 +339,10 @@ export const partnerTemplateBody = {
       id: "ending",
       title: "Ending the agreement",
       blocks: [
-        { t: "p", text: "Either party may end this agreement with {{notice_days}} calendar days' written notice by email. Either may terminate immediately for material breach, fraud, unlawful conduct or serious misuse of confidential information or brand. No new outreach is authorized after termination or expiry. Commission already earned under Section 8 remains payable under this agreement." },
-        { t: "p", text: "Only leads that were officially registered and approved by Milink before termination or expiry, and that become qualifying clients within **{{tail_days}} calendar days** afterward, remain eligible for commission at the applicable cumulative tier, earned and payable only under Section 8, unless the specific referral was fraudulent or unlawful. After that period no further commission is owed for registered leads that have not qualified." },
+        { t: "p", text: "Either party may end this agreement with {{notice_days}} calendar days' written notice by email. Either may terminate immediately for material breach, fraud, unlawful conduct or serious misuse of confidential information or brand. No new outreach is authorized after termination or expiry." },
+        { t: "p", text: "**Projects that already qualified.** A project that qualified before termination or expiry (the client contract was signed by both Milink and the client, and the initial client payment cleared) remains eligible for commission even if it is completed after the partnership ends. Its commission is earned and payable only when the conditions in Section 8 are met: full project completion, full cleared client payment and determination of the final commissionable net profit." },
+        { t: "p", text: "**Approved leads that have not yet qualified.** Leads officially registered and approved by Milink before termination or expiry are protected for only **{{tail_days}} calendar days** afterward. If such a lead becomes a qualifying client within that period, its project is treated as a qualified project under the paragraph above, at the applicable cumulative tier, unless the specific referral was fraudulent or unlawful. After that period no commission is owed for registered leads that have not qualified. The {{tail_days}}-day period applies only to a lead becoming a qualifying client; it is not a deadline for completing projects that have already qualified." },
+        { t: "p", text: "**No commission after the end, except as above.** Cancelled, incomplete, unpaid, fully refunded or unprofitable projects do not generate commission (see Sections 8 and 9). New projects or additional services that arise after termination or expiry are not commissionable unless separately agreed in writing, except for qualifying protected leads under the {{tail_days}}-day provision above." },
       ],
     },
     {
