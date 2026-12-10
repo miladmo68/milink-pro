@@ -17,21 +17,29 @@ export const PARTNER_FEES_PAYER = {
 };
 
 export const COMMISSION_PRESETS = {
-  standard: { label: "Standard: 15% / 20% / 25% (25% from client 7 onward)", tiers: [{ from: 1, to: 3, bps: 1500 }, { from: 4, to: 6, bps: 2000 }, { from: 7, to: null, bps: 2500 }] },
+  standard: { label: "Standard: 15% for clients 1-3, then 20% from client 4", tiers: [{ from: 1, to: 3, bps: 1500 }, { from: 4, to: null, bps: 2000 }] },
   flat_15: { label: "Flat 15%", tiers: [{ from: 1, to: null, bps: 1500 }] },
 };
 
-/** The optional top tier: 25% stops at client 10 and client 11 onward earns 30%. Shown only when the admin ticks it. */
+/** Optional higher rates, each ticked separately per agreement. Neither is mentioned in the contract unless ticked. */
+export const TIER_25 = { from: 7, bps: 2500 };
 export const TOP_TIER = { from: 11, bps: 3000 };
 
-/** Builds the tiers for a preset; with `topTier` the open-ended last tier is capped at client 10 and a 30% tier is added after it. */
-export function tiersFor(preset = "standard", topTier = false) {
+/**
+ * Builds the tiers for a preset. `tier25` caps the open-ended last tier and adds 25% from client 7;
+ * `topTier` caps the last tier at client 10 and adds 30% from client 11. They work independently.
+ */
+export function tiersFor(preset = "standard", topTier = false, tier25 = false) {
   const base = (COMMISSION_PRESETS[preset] || COMMISSION_PRESETS.standard).tiers.map((t) => ({ ...t }));
-  if (!topTier || preset === "flat_15") return base;
-  const last = base[base.length - 1];
-  if (last.from >= TOP_TIER.from) return base;
-  last.to = TOP_TIER.from - 1;
-  return [...base, { from: TOP_TIER.from, to: null, bps: TOP_TIER.bps }];
+  if (preset === "flat_15") return base;
+  for (const [on, step] of [[tier25, TIER_25], [topTier, TOP_TIER]]) {
+    if (!on) continue;
+    const last = base[base.length - 1];
+    if (last.from >= step.from) continue;
+    last.to = step.from - 1;
+    base.push({ from: step.from, to: null, bps: step.bps });
+  }
+  return base;
 }
 
 export const PARTNER_VARIABLES = [
@@ -42,7 +50,8 @@ export const PARTNER_VARIABLES = [
   { key: "effective_date", label: "Effective date", type: "date", required: true, group: "Term" },
   { key: "trial_months", label: "Trial period (months)", type: "number", default: "3", group: "Term" },
   { key: "commission_preset", label: "Commission preset", type: "select", options: [...Object.entries(COMMISSION_PRESETS).map(([value, p]) => ({ value, label: p.label })), { value: "custom", label: "Custom tiers (edit below)" }], default: "standard", group: "Commission" },
-  { key: "top_tier", label: "Include the 30% tier (client 11 onward) in this agreement", type: "checkbox", default: "no", group: "Commission", help: "Off by default. When ticked, 25% applies to clients 7 to 10 and 30% applies from client 11. Not shown to the recipient when off." },
+  { key: "tier_25", label: "Add the 25% rate (from client 7) for this partner", type: "checkbox", default: "no", group: "Commission", help: "Off by default. When ticked, 25% applies from client 7. The partner only sees the rates that apply to them; nothing is said about rates you did not tick." },
+  { key: "top_tier", label: "Add the 30% rate (from client 11) for this partner", type: "checkbox", default: "no", group: "Commission", help: "Off by default. When ticked, 30% applies from client 11. Works with or without the 25% rate." },
   { key: "tiers", label: "Commission tiers (used only with Custom tiers)", type: "tiers", group: "Commission" },
   { key: "commission_basis", label: "Commission is calculated on", type: "select", options: [{ value: "net_profit", label: "Net project profit (after direct project costs)" }, { value: "contract_value", label: "Cleared client payments (excluding taxes)" }], default: "net_profit", group: "Commission" },
   { key: "payment_method", label: "Commission payment method", type: "select", options: Object.entries(PARTNER_PAYMENT_METHODS).map(([value, label]) => ({ value, label })), default: "payoneer", required: true, group: "Payment" },
@@ -58,8 +67,8 @@ export const PARTNER_VARIABLES = [
   { key: "additional_conditions", label: "Additional conditions (optional)", type: "longtext", group: "Additional" },
 ];
 
-export function defaultTiers(preset = "standard", topTier = false) {
-  return tiersFor(preset, topTier);
+export function defaultTiers(preset = "standard", topTier = false, tier25 = false) {
+  return tiersFor(preset, topTier, tier25);
 }
 
 const isYes = (v) => v === true || v === "yes" || v === "true" || v === "on";
@@ -100,7 +109,7 @@ const num = (v, d) => {
 export function derivePartnerVars(inputs = {}, { business = {} } = {}) {
   const errors = [];
   const custom = inputs.commission_preset === "custom" && Array.isArray(inputs.tiers) && inputs.tiers.length;
-  const tiers = custom ? inputs.tiers.map((t) => ({ from: Number(t.from), to: t.to === null || t.to === "" || t.to === undefined ? null : Number(t.to), bps: Math.round(Number(t.bps)) })) : defaultTiers(inputs.commission_preset, isYes(inputs.top_tier));
+  const tiers = custom ? inputs.tiers.map((t) => ({ from: Number(t.from), to: t.to === null || t.to === "" || t.to === undefined ? null : Number(t.to), bps: Math.round(Number(t.bps)) })) : defaultTiers(inputs.commission_preset, isYes(inputs.top_tier), isYes(inputs.tier_25));
   errors.push(...validateTiers(tiers));
   const method = inputs.payment_method || "payoneer";
   const basis = inputs.commission_basis || "net_profit";
@@ -235,9 +244,9 @@ export const partnerTemplateBody = {
     },
     {
       id: "commission",
-      title: "Progressive commission",
+      title: "Commission",
       blocks: [
-        { t: "p", text: "Commission is earned on the initial contract of each distinct, accepted new client sourced by Partner, signed by Milink and the client, and for which the first cleared client payment has been received. Clients are counted cumulatively from the effective date, not monthly. The applicable rate is fixed at qualification and applies to that initial contract only; higher rates are not retroactive." },
+        { t: "p", text: "Commission is earned on the initial contract of each distinct, accepted new client sourced by Partner, signed by Milink and the client, and for which the first cleared client payment has been received. Clients are counted cumulatively from the effective date, not monthly. The applicable rate is fixed at qualification and applies to that initial contract only; a later change in rate is not retroactive." },
         { t: "computed", id: "commission_tiers" },
         { t: "p", text: "There is no commission cap. Hosting, domain and other recurring renewals do not earn commission. Ongoing retainers, later contracts and additional work are excluded unless separately agreed in writing. Fully cancelled or refunded contracts do not count toward future tier qualification; this does not retroactively change rates of other qualified contracts." },
         { t: "p", text: "New projects that Partner actively secures for a returning Milink client may qualify for commission if Milink accepts the lead in writing under the lead-registration section.", if: "returning" },

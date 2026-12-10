@@ -181,3 +181,17 @@ test("the 30% tier is optional per agreement", async () => {
   assert.ok(!txt(off).includes("30%"));
   assert.ok(txt(on).includes("30%"));
 });
+
+test("20% is the default ceiling and 25% is a separate optional tick", async () => {
+  const ctx = setup();
+  const txt = (a) => JSON.stringify(a.agreement.content);
+  const off = await ctx.wf.createDraft({ kind: "partner_sales", inputs: PARTNER });
+  assert.ok(txt(off).includes("20%"));
+  assert.ok(!txt(off).includes("25%") && !txt(off).includes("30%"));
+  const only25 = await ctx.wf.createDraft({ kind: "partner_sales", inputs: { ...PARTNER, tier_25: "yes" } });
+  assert.ok(txt(only25).includes("25%") && !txt(only25).includes("30%"));
+  const only30 = await ctx.wf.createDraft({ kind: "partner_sales", inputs: { ...PARTNER, top_tier: "yes" } });
+  assert.ok(txt(only30).includes("30%") && !txt(only30).includes("25%"));
+  const both = await ctx.wf.createDraft({ kind: "partner_sales", inputs: { ...PARTNER, tier_25: "yes", top_tier: "yes" } });
+  assert.ok(txt(both).includes("25%") && txt(both).includes("30%"));
+});
