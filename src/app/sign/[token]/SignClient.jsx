@@ -238,13 +238,13 @@ export default function SignClient({ token }) {
         {step === "done" && (
           <div className="ms-card ms-center-card ms-done" role="status">
             {outcome === "declined" ? (
-              <><span className="ms-badge is-plain" aria-hidden="true"><XCircle size={28} /></span><h2>Your choice was recorded</h2><p>Milink has been told you declined this agreement. Nothing was signed.</p></>
+              <><span className="ms-badge is-plain" aria-hidden="true"><XCircle size={28} /></span><h2>Your choice was recorded</h2><p>MiLink has been told you declined this agreement. Nothing was signed.</p></>
             ) : (
               <><span className="ms-badge is-go" aria-hidden="true"><CheckCircle2 size={30} /></span>
                 <h2>{info.completed ? "This agreement is fully signed" : "Thank you, you signed"}</h2>
-                <p>{info.completed ? "Both parties have signed. The signed copy was emailed to you." : "Milink will now countersign. You will receive the signed PDF, with both signatures, by email."}</p></>
+                <p>{info.completed ? "Both parties have signed. The signed copy was emailed to you." : "MiLink will now countersign. You will receive the signed PDF, with both signatures, by email."}</p></>
             )}
-            <p className="ms-small">You can close this page.</p>
+            <p className="ms-small">You can close this page. If you have a MiLink account, the signed PDF also appears in your workspace under <a href="/portal?tab=agreements">Proposal &amp; payment</a>.</p>
           </div>
         )}
         <Footer />

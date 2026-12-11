@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Archive, Ban, Check, Copy, Download, Eye, FilePlus2, FileSignature, Handshake, RefreshCw, Search, Send, Settings, ShieldCheck, Trash2, Upload, Users } from "lucide-react";
 import SignaturePad from "./SignaturePad.jsx";
-import { STATUS, fmtDate, fmtMoney, signCall } from "./signApi.js";
+import { STATUS, fmtDate, fmtMoney, signCall, openInNewTab } from "./signApi.js";
 import { deriveClientVars } from "../../lib/sign/templates/client-website.js";
 import "../../styles/sign.css";
 
@@ -285,7 +285,7 @@ function AgreementDetail({ id, onBack, onEdit, say, notice }) {
     if (r.ok) { setMsg({ text: ok, tone: "go" }); if (r.link) setLink(r.link); if (action !== "delete") await load(); } else setMsg({ text: r.error || r.message, tone: "stop" });
     return r;
   };
-  const openFile = async (kind) => { const r = await signCall("admin", "download-url", { id, kind }); if (r.ok) window.open(r.url, "_blank", "noopener"); else setMsg({ text: r.error, tone: "stop" }); };
+  const openFile = async (kind) => { try { await openInNewTab(async () => { const r = await signCall("admin", "download-url", { id, kind }); if (!r.ok) throw new Error(r.error || "That file is not available."); return r.url; }); } catch (e) { setMsg({ text: e.message, tone: "stop" }); } };
   const preview = async () => {
     // Open the tab inside the click (so pop-up blockers allow it), then point it at the PDF once it is ready.
     const tab = window.open("", "_blank");

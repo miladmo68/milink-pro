@@ -24,16 +24,15 @@ export async function sendReminders({ supabase, adminEmails, now = new Date() })
     queue.push({ key, recipientId: clientId, to: profile.email, subject, details: { senderName: "MiLink Team", metadata: [], ...details } });
   };
 
-  const [contracts, approvals, requests, briefs] = await Promise.all([
-    supabase.from("contracts").select("id,title,created_at,project_briefs(client_id,business_name)").eq("status", "pending").lte("created_at", older(3)),
+  // Agreements are reminded by Milink Sign itself; the old typed-name contracts are no longer signed in the portal.
+  const [approvals, requests, briefs] = await Promise.all([
     supabase.from("approvals").select("id,title,client_id,created_at,project_briefs(business_name)").eq("status", "pending").lte("created_at", older(3)),
     supabase.from("file_requests").select("id,title,client_id,created_at,project_briefs(business_name)").eq("status", "pending").lte("created_at", older(4)),
     supabase.from("project_briefs").select("*"),
   ]);
 
-  for (const item of contracts.data || []) toClient(item.project_briefs?.client_id, `contract:${item.id}`, `Reminder: your agreement is waiting`, { heading: "Your agreement is still waiting for you.", copy: `“${item.title}” for ${item.project_briefs?.business_name || "your website"} needs your signature before we can continue.`, buttonLabel: "Read and sign", href: `${portal}?tab=contracts` });
   for (const item of approvals.data || []) toClient(item.client_id, `approval:${item.id}`, `Reminder: “${item.title}” is waiting for your approval`, { heading: "Something is still waiting for your approval.", copy: `Take a look at “${item.title}” for ${item.project_briefs?.business_name || "your website"}, then approve it or tell us what to change.`, buttonLabel: "Review it", href: `${portal}?tab=approvals` });
-  for (const item of requests.data || []) toClient(item.client_id, `file:${item.id}`, `Reminder: we still need “${item.title}”`, { heading: "We still need a file from you.", copy: `To keep ${item.project_briefs?.business_name || "your website"} on schedule we need “${item.title}”. If you do not have it, reply with a note.`, buttonLabel: "Send the file", href: `${portal}?tab=assets` });
+  for (const item of requests.data || []) toClient(item.client_id, `file:${item.id}`, `Reminder: we still need “${item.title}”`, { heading: "We still need one thing from you.", copy: `To keep ${item.project_briefs?.business_name || "your website"} on schedule we need “${item.title}”. Attach a file or type a short answer. Don't have it yet? Just say so.`, buttonLabel: "Send it", href: `${portal}?tab=assets` });
   for (const brief of briefs.data || []) {
     const waiting = new Date(brief.updated_at || 0).getTime() < now.getTime() - 5 * DAY;
     const due = paymentSchedule(brief).dueNow;

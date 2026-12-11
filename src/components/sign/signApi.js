@@ -27,3 +27,22 @@ export const STATUS = {
 
 export const fmtDate = (value) => (value ? new Intl.DateTimeFormat("en-CA", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Toronto" }).format(new Date(value)) : "");
 export const fmtMoney = (cents) => (cents == null ? "" : new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" }).format(cents / 100));
+
+/**
+ * Opens a file whose address is fetched first. The tab is opened inside the click, so
+ * pop-up blockers (Safari, phones) allow it; if a browser still blocks it, the file opens
+ * in this tab instead. getUrl returns the address, or "" when there is nothing to open.
+ */
+export async function openInNewTab(getUrl) {
+  const tab = typeof window !== "undefined" ? window.open("", "_blank") : null;
+  try {
+    const url = await getUrl();
+    if (!url) { tab?.close(); return false; }
+    if (tab && !tab.closed) { try { tab.opener = null; } catch {} tab.location.href = url; }
+    else window.location.assign(url);
+    return true;
+  } catch (error) {
+    tab?.close();
+    throw error;
+  }
+}
