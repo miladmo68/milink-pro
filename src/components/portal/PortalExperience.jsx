@@ -45,6 +45,8 @@ const stageLabels={draft:"Draft",submitted:"Brief received",reviewing:"In review
 const stageLabel=value=>stageLabels[value||"draft"]||title(value||"draft");
 const stageTone=value=>({draft:"is-plain",submitted:"is-brand",reviewing:"is-brand",proposal_sent:"is-wait",in_progress:"is-brand",client_review:"is-wait",completed:"is-go"}[value||"draft"]||"is-plain");
 const projectStages=["draft","submitted","reviewing","proposal_sent","in_progress","client_review","completed"];
+// (416) 555-0123 for 10-digit North American numbers; anything else is shown as typed.
+const formatPhone=value=>{const digits=String(value||"").replace(/\D/g,"").replace(/^1(?=\d{10}$)/,"");return digits.length===10?`(${digits.slice(0,3)}) ${digits.slice(3,6)}-${digits.slice(6)}`:value;};
 const contactLabels={email:"Email",portal:"Messages here",whatsapp:"WhatsApp"};
 const paymentDue=brief=>paymentSchedule(brief).dueNow>0&&!["e_transfer_submitted","pending_review"].includes(brief?.payment_status);
 // Opens a clean, printable page (receipt or signed agreement) so the client can save it as PDF.
@@ -76,7 +78,6 @@ async function resolveMessageProjectContext(supabase,projectId){
 }
 // Opens the newest e-Transfer proof a client attached to a project. Returns false when there is none.
 async function openPaymentProof(briefId){const s=getSupabaseBrowserClient();const {data}=await s.from("project_files").select("storage_path,file_url,storage_bucket,file_name,name,description").eq("brief_id",briefId).eq("file_kind","receipt").order("created_at",{ascending:false}).limit(1);const file=data?.[0];if(!file)return false;await openAsset(file);return true;}
-async function stampContract(contractId){try{const s=getSupabaseBrowserClient();const {data:{session}}=await s.auth.getSession();if(!session?.access_token)return;await fetch("/api/contracts/stamp",{method:"POST",headers:{"content-type":"application/json",authorization:`Bearer ${session.access_token}`},body:JSON.stringify({contractId})});}catch(error){console.warn("Could not record signature details",error);}}
 async function dispatchEmailEvent(event,resourceId,extra={}){try{const s=getSupabaseBrowserClient();const {data:{session}}=await s.auth.getSession();if(!session?.access_token)return;const response=await fetch("/api/send-email",{method:"POST",headers:{"content-type":"application/json",authorization:`Bearer ${session.access_token}`},body:JSON.stringify({event,resourceId,...extra})});if(!response.ok)console.warn("Email event was not delivered",event,await response.text());}catch(error){console.warn("Email dispatch is unavailable",error);}}
 async function updateETransfer(briefId,action){const supabase=getSupabaseBrowserClient();const {data:{session}}=await supabase.auth.getSession();if(!session?.access_token)throw new Error("Please sign in again before updating this payment.");const response=await fetch("/api/payments/e-transfer",{method:"POST",headers:{"content-type":"application/json",authorization:`Bearer ${session.access_token}`},body:JSON.stringify({briefId,action})});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"We could not update this e-Transfer payment.");return data;}
 
@@ -538,7 +539,7 @@ function ClientFullViewInner({record,brief,projects,activeProjectId,onSelectProj
       <div className="d-identity"><span className="d-avatar is-lg">{initials(record.full_name||record.email)}</span><span><b>{record.full_name||"No name yet"}</b><small>{record.email}</small></span></div>
       <dl className="d-facts">
         {record.company_name&&<div><dt>Business</dt><dd>{record.company_name}</dd></div>}
-        {record.phone&&<div><dt>Phone</dt><dd><a href={`tel:${record.phone}`}>{record.phone}</a></dd></div>}
+        {record.phone&&<div><dt>Phone</dt><dd><a href={`tel:${record.phone}`}>{formatPhone(record.phone)}</a></dd></div>}
         <div><dt>Prefers</dt><dd>{contactLabels[record.preferred_contact]||"Email"}</dd></div>
         <div><dt>Joined</dt><dd>{new Date(record.created_at).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})}</dd></div>
       </dl>
@@ -933,7 +934,7 @@ function notificationLabel(value="") { return value.trim().toLowerCase()==="new 
 
 function WaitingStrip({brief,go,todos}){
   const rows=[...todos.contracts.map(item=>({key:`c-${item.id}`,icon:FileSignature,title:item.title,detail:"Ready for your signature",action:"Sign",to:"Agreements"})),...(paymentDue(brief)?[{key:"pay",icon:CircleDollarSign,title:`Payment of ${formatCad(paymentSchedule(brief).dueNow)}`,detail:"Pay by card or Interac e-Transfer",action:"Pay",to:"Payments"}]:[]),...todos.approvals.map(item=>({key:`a-${item.id}`,icon:ShieldCheck,title:item.title,detail:"Waiting for your approval",action:"Review",to:"Approvals"})),...todos.files.map(item=>({key:`f-${item.id}`,icon:Upload,title:item.title,detail:"MiLink asked for this",action:"Send",to:"Assets"}))];
-  if(!rows.length)return null;
+  if(rows.length<2)return null;
   return <section className="d-panel d-waiting" aria-label="Waiting for you">
     <div className="d-panel-head"><div><h3>Waiting for you</h3><p>{rows.length===1?"One thing needs your input to keep the project moving.":`${rows.length} things need your input to keep the project moving.`}</p></div></div>
     <ul className="d-list">{rows.map(({key,icon:Icon,title:itemTitle,detail,action,to})=><li key={key}><button type="button" className="d-row" onClick={()=>go?.(to)}><span className="d-row-icon is-wait"><Icon size={18}/></span><span className="d-row-main"><b>{itemTitle}</b><small>{detail}</small></span><span className="d-btn is-sm">{action}</span></button></li>)}</ul>
@@ -964,10 +965,10 @@ function ClientHome({brief,onBriefChange,open,message,go}){
   const next=todos.loaded?nextStepFor(brief,todos):(nextSteps[status]||nextSteps.in_progress);
   return <div className="d-page">
     <section className="d-hero">
-      <div className="d-hero-top"><span className="d-pill is-brand">{stageLabel(status)}</span></div>
+      <div className="d-hero-top"><span className="d-pill is-brand">{stageLabel(status)}</span><button type="button" className="d-link d-hero-brief" onClick={open}><FileText size={15}/>Your brief</button></div>
       <h2 className="d-hero-title">{next[0]}</h2>
       <p className="d-hero-copy">{next[1]}</p>
-      <div className="d-btn-row"><button type="button" className="d-btn is-primary" onClick={()=>go?.(next[3])}>{next[2]}</button>{next[3]!=="Messages"&&<button type="button" className="d-btn" onClick={message}><MessageCircle size={17}/>Message the team</button>}<button type="button" className="d-btn" onClick={open}><FileText size={17}/>Your brief</button></div>
+      <div className="d-btn-row"><button type="button" className="d-btn is-primary" onClick={()=>go?.(next[3])}>{next[2]}</button>{next[3]!=="Messages"&&<button type="button" className="d-btn" onClick={message}><MessageCircle size={17}/>Message the team</button>}</div>
       <ProjectRoute status={status}/>
     </section>
     <WaitingStrip brief={brief} go={go} todos={todos}/>
@@ -997,7 +998,7 @@ function LiveProgressTimeline({brief,onChange,admin=false}){
   const post=async()=>{const trimmed=message.trim();if(!trimmed||busy||!brief?.id)return;const entry={id:typeof crypto!=="undefined"&&crypto.randomUUID?crypto.randomUUID():`${Date.now()}`,message:trimmed,category,created_at:new Date().toISOString()};const next=[entry,...updates];const saved=await persist(next,"post");if(saved)setMessage("");};
   const remove=id=>{if(busy||!brief?.id)return;persist(updates.filter(update=>update.id!==id),`remove-${id}`);};
   return <section className="d-panel d-updates" aria-label="Project updates">
-    <div className="d-panel-head"><div><h3>{admin?"Project updates":"Latest updates"}</h3><p>{admin?"Short notes the client sees on their overview right away.":"What the MiLink team has been working on."}</p></div></div>
+    <div className="d-panel-head"><div><h3>{admin?"Project updates":"Latest updates"}</h3><p>{admin?"Short notes the client sees on Home right away.":"What the MiLink team has been working on."}</p></div></div>
     {admin&&<div className="d-panel-body"><div className="d-update-form"><input className="d-input" value={message} onChange={event=>setMessage(event.target.value)} onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();post();}}} placeholder="What did the team finish?" aria-label="Update text"/><select className="d-input" value={category} onChange={event=>setCategory(event.target.value)} aria-label="Update type">{timelineCategories.map(value=><option key={value}>{value}</option>)}</select><button type="button" className="d-btn is-primary" onClick={post} disabled={!message.trim()||busy==="post"}>{busy==="post"?"Posting…":"Post update"}</button></div></div>}
     {updates.length?<ol className="d-timeline">{updates.map(update=><li key={update.id}><span className="d-timeline-dot" aria-hidden="true"/><div><p className="d-timeline-meta"><span className={`d-tag is-${update.category.toLowerCase()}`}>{update.category}</span><time>{timelineTimestamp(update.created_at)}</time></p><p className="d-timeline-text">{update.message}</p></div>{admin&&<button type="button" className="d-icon-button" aria-label="Remove update" onClick={()=>remove(update.id)} disabled={Boolean(busy)}><X size={15}/></button>}</li>)}</ol>:<div className="d-empty"><Sparkles size={22}/><b>No updates yet</b><p>{admin?"Post the first update when work starts.":"Updates appear here as soon as work starts."}</p></div>}
     {notice&&<p className="d-form-error">{notice}</p>}
@@ -1168,21 +1169,32 @@ function ContractBadge({status}){return <span className={cx("d-pill",status==="s
 
 // Proposal, agreement and payment on one page, in the order the client does them.
 function ClientStart({brief,onRefresh,onMessage}) {
-  const [legacyCount,setLegacyCount]=useState(0);
   const amount=Number(brief?.proposal_amount_cents||0),hasProposal=amount>0||Boolean(brief?.proposal_summary);
   return <div className="d-page">
-    <div className="d-page-head"><h2>Proposal & payment</h2><p>Three steps to start: read the proposal, sign the agreement, then pay. Questions? <button type="button" className="d-link" onClick={onMessage}>Message us</button>.</p></div>
+    <div className="d-page-head"><h2>Proposal & payment</h2><p>{["in_progress","client_review","completed"].includes(brief?.status)?"Your proposal, agreement and payments for this project.":"Three steps to start: read the proposal, sign the agreement, then pay."} Questions? <button type="button" className="d-link" onClick={onMessage}>Message us</button>.</p></div>
     <section className="d-panel d-start-step" aria-labelledby="start-proposal"><div className="d-panel-head"><div><h3 id="start-proposal"><span className="d-step-num">1</span>Your proposal</h3><p>{hasProposal?"What we will build, the price and the timing.":"We are preparing it from your brief. You get an email when it is ready."}</p></div></div>
       {hasProposal&&<div className="d-panel-body"><div className="d-proposal-figures">{amount>0&&<div><small>Price</small><b className="d-num">{formatCad(amount)}</b></div>}{brief?.proposal_delivery_days?<div><small>Delivery</small><b className="d-num">{brief.proposal_delivery_days} days</b></div>:null}</div>{brief?.budget_range&&planPriceCents(brief.budget_range)>0?<p className="d-muted-text" style={{margin:"0 0 8px"}}>Based on the {brief.budget_range} plan you picked, including anything extra you asked for.</p>:null}{brief?.proposal_summary&&<p className="d-card-text" style={{whiteSpace:"pre-wrap"}}>{brief.proposal_summary}</p>}</div>}
     </section>
     <section className="d-start-step" aria-labelledby="start-sign"><div className="d-step-title"><h3 id="start-sign"><span className="d-step-num">2</span>Sign the agreement</h3></div>
-      <MemberAgreements embedded hideEmpty={legacyCount>0} emptyText={hasProposal?"Your agreement is on its way. It appears here and in your email.":"Your agreement comes after the proposal."}/>
-      <ClientContracts brief={brief} embedded onCount={setLegacyCount}/>
+      <LegacySignedCopies brief={brief}/>
+      <MemberAgreements embedded emptyText={hasProposal?"Your agreement is on its way. It appears here and in your email.":"Your agreement comes after the proposal."}/>
     </section>
     <section className="d-start-step" aria-labelledby="start-pay"><div className="d-step-title"><h3 id="start-pay"><span className="d-step-num">3</span>Pay</h3></div>
       <ClientPayments brief={brief} onRefresh={onRefresh} embedded/>
     </section>
   </div>;
+}
+// Older agreements signed by typed name (before Milink Sign): only a signed copy to keep, nothing to sign.
+function LegacySignedCopies({brief}){
+  const [items,setItems]=useState([]);
+  useEffect(()=>{let live=true;if(!brief?.id){setItems([]);return undefined;}getSupabaseBrowserClient()?.from("contracts").select("id,title,body,status,signer_name,signed_at,ip_address").eq("project_id",brief.id).eq("status","signed").then(({data})=>{if(live)setItems(data||[]);});return()=>{live=false;};},[brief?.id]);
+  if(!items.length)return null;
+  return <section className="d-panel" aria-label="Earlier signed agreements"><ul className="d-list">{items.map(contract=><li key={contract.id} className="d-agree-row">
+    <span className="d-row-icon is-go"><FileSignature size={18}/></span>
+    <span className="d-row-main"><b>{contract.title}</b><small>Earlier agreement · signed by {contract.signer_name} on {contractDate(contract.signed_at)}</small></span>
+    <span className="d-pill is-go">Signed</span>
+    <span className="d-agree-actions"><button type="button" className="d-btn is-sm" onClick={()=>printDocument(contract.title,[["Project",brief?.business_name||"Website project"],["Signed by",contract.signer_name],["Signed on",contractDate(contract.signed_at)],...(contract.ip_address?[["Signed from IP",String(contract.ip_address)]]:[]),["Agreement reference",contract.id.slice(0,8).toUpperCase()]],contract.body)}><Download size={14}/>Signed copy</button></span>
+  </li>)}</ul></section>;
 }
 // Approvals during the build and the handoff after launch, on one page.
 function ClientWebsite({brief,onMessage}) {
@@ -1191,28 +1203,6 @@ function ClientWebsite({brief,onMessage}) {
     <div className="d-page-head"><h2>Your website</h2><p>{released?"Review what we built, then find your logins and training here.":"Designs and pages we share for your approval appear here."}</p></div>
     <ClientApprovals brief={brief} embedded/>
     <ProjectHandoffHub brief={brief} onMessage={onMessage} embedded/>
-  </div>;
-}
-function ClientContracts({brief,embedded=false,onCount}) {
-  const [contracts,setContracts]=useState([]),[loading,setLoading]=useState(true),[notice,setNotice]=useState(null),[signers,setSigners]=useState({}),[declines,setDeclines]=useState({}),[openDecline,setOpenDecline]=useState(""),[busy,setBusy]=useState("");
-  const load=useCallback(async()=>{if(!brief?.id){setContracts([]);setLoading(false);return;}const supabase=getSupabaseBrowserClient();if(!supabase){setLoading(false);return;}const {data,error}=await supabase.from("contracts").select("*").eq("project_id",brief.id).order("created_at",{ascending:false});if(error){console.error("Could not load contracts",error);setNotice({tone:"stop",text:error.message});}else setContracts(data||[]);setLoading(false);},[brief?.id]);
-  useEffect(()=>{load();if(!brief?.id)return undefined;const supabase=getSupabaseBrowserClient();if(!supabase)return undefined;const channel=supabase.channel(`client-contracts-${brief.id}`).on("postgres_changes",{event:"*",schema:"public",table:"contracts",filter:`project_id=eq.${brief.id}`},load).subscribe();return()=>supabase.removeChannel(channel);},[brief?.id,load]);
-  const decide=async(contract,status)=>{const signer=(signers[contract.id]||"").trim(),reason=(declines[contract.id]||"").trim();if(status==="signed"&&signer.length<3){setNotice({tone:"wait",text:"Type your full name to sign."});return;}if(status==="declined"&&!reason){setNotice({tone:"wait",text:"Tell us briefly what you would like changed."});return;}setBusy(contract.id);setNotice(null);const payload=status==="signed"?{status,signer_name:signer,signer_signature:signer}:{status,decline_reason:reason};const {data,error}=await getSupabaseBrowserClient().from("contracts").update(payload).eq("id",contract.id).eq("project_id",brief.id).select().single();setBusy("");if(error){setNotice({tone:"stop",text:error.message});return;}setContracts(current=>current.map(item=>item.id===contract.id?data:item));dispatchEmailEvent("contract_decided",contract.id);if(status==="signed")stampContract(contract.id);setOpenDecline("");setNotice({tone:"go",text:status==="signed"?"Signed. MiLink has been notified and will start work.":"Your note was sent to MiLink. We will follow up with an updated agreement."});};
-  const proposalAmount=Number(brief?.proposal_amount_cents||0);
-  useEffect(()=>{onCount?.(contracts.length);},[contracts.length,onCount]);
-  if(embedded&&(loading||!contracts.length))return null;
-  return <div className={embedded?"d-stack":"d-page"}>
-    {!embedded&&<div className="d-page-head"><h2>Proposal and agreement</h2><p>Read the scope and price, then sign with your typed name. Ask in Messages if anything is unclear.</p></div>}
-    {!embedded&&(brief?.proposal_summary||proposalAmount>0)?<section className="d-panel d-proposal"><div className="d-proposal-figures">{proposalAmount>0&&<div><small>Price</small><b className="d-num">{formatCad(proposalAmount)}</b></div>}{brief?.proposal_delivery_days?<div><small>Delivery</small><b className="d-num">{brief.proposal_delivery_days} days</b></div>:null}</div>{brief?.proposal_summary&&<p className="d-card-text">{brief.proposal_summary}</p>}</section>:null}
-    {notice&&<div className={cx("d-notice",`is-${notice.tone}`)} role="status">{notice.text}</div>}
-    {loading?<Loading label="Loading agreements…" compact/>:!contracts.length?<Empty icon={FileSignature} title="No agreement yet" copy="Once your proposal is ready, the agreement appears here to read and sign."/>:<div className="d-cards">{contracts.map(contract=><article className={cx("d-panel","d-card",contract.status==="pending"&&"is-attention")} key={contract.id}>
-      <div className="d-card-head"><div><h3>{contract.title}</h3><p>Prepared {contractDate(contract.created_at)}</p></div><ContractBadge status={contract.status}/></div>
-      <div className="d-contract-body">{contract.body}</div>
-      {contract.status==="pending"&&openDecline!==contract.id&&<div className="d-fields"><label className="d-field"><span>Type your full name to sign</span><input value={signers[contract.id]||""} onChange={event=>setSigners(current=>({...current,[contract.id]:event.target.value}))} placeholder="Your full name" autoComplete="name"/><small>Your typed name is your electronic signature for this agreement.</small></label><div className="d-btn-row"><button type="button" className="d-btn is-primary" disabled={busy===contract.id||(signers[contract.id]||"").trim().length<3} onClick={()=>decide(contract,"signed")}><FileSignature size={17}/>{busy===contract.id?"Signing…":"Sign agreement"}</button><button type="button" className="d-btn" onClick={()=>setOpenDecline(contract.id)}>Request changes</button></div></div>}
-      {contract.status==="pending"&&openDecline===contract.id&&<div className="d-fields"><label className="d-field"><span>What would you like changed?</span><textarea rows={3} value={declines[contract.id]||""} onChange={event=>setDeclines(current=>({...current,[contract.id]:event.target.value}))} placeholder="For example the payment schedule or a page you do not need." autoFocus/></label><div className="d-btn-row"><button type="button" className="d-btn is-primary" disabled={busy===contract.id} onClick={()=>decide(contract,"declined")}>{busy===contract.id?"Sending…":"Send to MiLink"}</button><button type="button" className="d-btn" onClick={()=>setOpenDecline("")}>Cancel</button></div></div>}
-      {contract.status==="signed"&&<div className="d-btn-row d-signed-row"><p className="d-outcome is-go"><CheckCircle2 size={16}/>Signed by {contract.signer_name} on {contractDate(contract.signed_at)}</p><button type="button" className="d-btn is-sm" onClick={()=>printDocument(contract.title,[["Project",brief?.business_name||"Website project"],["Signed by",contract.signer_name],["Signed on",contractDate(contract.signed_at)],...(contract.ip_address?[["Signed from IP",String(contract.ip_address)]]:[]),["Agreement reference",contract.id.slice(0,8).toUpperCase()]],contract.body)}><Download size={15}/>Signed copy</button></div>}
-      {contract.status==="declined"&&<div className="d-quote"><b>You asked for changes</b><p>{contract.decline_reason||"Changes requested."}</p></div>}
-    </article>)}</div>}
   </div>;
 }
 
@@ -1362,13 +1352,15 @@ function Brief({brief:selectedBrief,newProject=false,onChange}){
 function Header({n,title:head,copy}){return <div className="d-form-head"><h3>{head}</h3><p>{copy}</p></div>}
 function Field({label,value,onChange,required,error,type="text",placeholder,hint}){return <label className={cx("d-field",error&&"is-error")}><span>{label}{required&&<em aria-hidden="true">*</em>}</span><input type={type} value={value||""} onChange={e=>onChange(e.target.value)} placeholder={placeholder} required={required} aria-invalid={Boolean(error)}/>{error?<small className="d-field-error">{error}</small>:hint&&<small>{hint}</small>}</label>}
 function Area({label,value,onChange,placeholder,hint}){return <label className="d-field"><span>{label}</span><textarea value={value||""} onChange={e=>onChange(e.target.value)} placeholder={placeholder}/>{hint&&<small>{hint}</small>}</label>}
-function Chips({options,selected,toggle}){return <div className="d-chips">{options.map(x=><button key={x} type="button" onClick={()=>toggle(x)} className={cx("d-chip",selected.includes(x)&&"is-on")} aria-pressed={selected.includes(x)}>{selected.includes(x)&&<Check size={14}/>}{x}</button>)}</div>}
+function Chips({options,selected,toggle,notes={}}){return <div className="d-chips">{options.map(x=><button key={x} type="button" onClick={()=>toggle(x)} className={cx("d-chip",selected.includes(x)&&"is-on")} aria-pressed={selected.includes(x)}>{selected.includes(x)&&<Check size={14}/>}{x}{notes[x]&&<small className="d-chip-note">{notes[x]}</small>}</button>)}</div>}
+// Extras that are priced on top of the plan (store, booking and multilingual are custom work on the public pricing).
+const extraCostNotes={"Online store":"+ cost","Booking system":"+ cost","Multilingual":"+ cost"};
 function Business({form,update,errors}){return <><Header title="About your business" copy="Only the name is needed. The rest helps us write a better proposal."/><div className="d-fields"><Field label="Business name" required value={form.business_name} error={errors.business_name} onChange={v=>update("business_name",v)} placeholder="Your business or brand name"/><Area label="What do you do, and for whom?" value={form.business_description} onChange={v=>update("business_description",v)} placeholder="e.g. A family dental clinic in North York." hint="One sentence is enough. Optional."/><Field label="Current website" value={form.current_website} onChange={v=>update("current_website",v)} placeholder="https://" hint="Only if you already have one."/></div></>}
 // Step 1: the plan decides how much else we need to ask.
 function PlanStep({form,update,toggle,errors}){const [custom,setCustom]=useState("");const plan=form.budget_range;const onePage=plan==="Essential";const choose=name=>{update("budget_range",name);if(name==="Essential")update("page_structure",["One-page website"]);else if(form.page_structure.includes("One-page website"))update("page_structure",["Home","Contact"]);};const add=()=>{if(custom.trim()){update("custom_pages",[...form.custom_pages,custom.trim()]);update("page_structure",[...new Set([...form.page_structure,custom.trim()])]);setCustom("")}};const known=briefPlans.some(([key])=>key===plan);return <><Header title="Which plan fits?" copy="Prices are starting prices. Extra pages, features or custom work add to it, and your proposal shows the final price."/>
   <fieldset className={cx("d-choice",errors.budget_range&&"is-error")}><legend className="d-visually-hidden">Plan</legend><div className="d-styles d-plans">{briefPlans.map(([name,price,copy])=><button key={name} type="button" onClick={()=>choose(name)} className={cx("d-style",plan===name&&"is-on")} aria-pressed={plan===name}><b>{name}</b>{price&&<span className="d-plan-price">{price}</span>}<span>{copy}</span></button>)}</div>{plan&&!known&&<small>Earlier answer: {plan}</small>}{errors.budget_range&&<small className="d-field-error">{errors.budget_range}</small>}</fieldset>
   {onePage?<div className="d-notice"><CheckCircle2 size={18}/><span>One page with your services, your story and a contact form. Nothing else to choose.</span></div>:plan&&<><fieldset className="d-choice"><legend>Pages <i>optional</i></legend><small>Tap the pages you want. Not sure? Leave Home and Contact.</small><Chips options={[...pages,...form.custom_pages]} selected={form.page_structure} toggle={v=>toggle("page_structure",v)}/><div className="d-inline-form is-flush"><input className="d-input" value={custom} onChange={e=>setCustom(e.target.value)} placeholder="Another page, e.g. Pricing" onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();add();}}} aria-label="Another page"/><button type="button" className="d-btn" onClick={add} disabled={!custom.trim()}><Plus size={16}/>Add</button></div></fieldset>
-  <fieldset className="d-choice"><legend>Extras <i>optional</i></legend><small>Every site already has a contact form, mobile layout and basic SEO.</small><Chips options={features} selected={form.required_features} toggle={v=>toggle("required_features",v)}/></fieldset></>}</>}
+  <fieldset className="d-choice"><legend>Extras <i>optional</i></legend><small>Every site already has a contact form, mobile layout and basic SEO. Items marked “+ cost” add to the price; your proposal shows how much.</small><Chips options={features} selected={form.required_features} toggle={v=>toggle("required_features",v)} notes={extraCostNotes}/></fieldset></>}</>}
 const colourSuggestions=["#0B1F3A","#1E6FFF","#0F8A5F","#C8102E","#F2A900","#6B3FA0","#111111","#F5F1E8"];
 function ColourPicker({value,onChange}){const all=Array.isArray(value)?value:[];const colours=normaliseBrandColors(all).map(x=>x.toUpperCase());const add=c=>{const v=c.toUpperCase();if(!colours.includes(v)&&colours.length<5)onChange([...all,v]);};const legacy=all.filter(x=>!normaliseBrandColors([x]).length);return <div className="d-field"><span>Brand colours <i>optional</i></span>
   <div className="d-colour-row">{colourSuggestions.map(c=><button key={c} type="button" className={cx("d-colour",colours.includes(c)&&"is-on")} style={{"--c":c}} aria-label={`Add colour ${c}`} aria-pressed={colours.includes(c)} onClick={()=>colours.includes(c)?onChange(all.filter(x=>x.toUpperCase()!==c)):add(c)}/>)}<label className="d-colour d-colour-custom" title="Pick any colour"><Plus size={15}/><input type="color" aria-label="Pick any colour" onChange={e=>add(e.target.value)}/></label></div>
@@ -1464,10 +1456,10 @@ function BriefFacts({brief}){
   const list=value=>Array.isArray(value)&&value.length?value.join(", "):"";
   const hosting=hostingChoices.find(c=>c[2]===brief.domain_status&&c[3]===brief.hosting_status)?.[1]||[title(brief.domain_status||"not_sure"),title(brief.hosting_status||"not_sure")].join(" / ");
   const groups=[
-    ["Business",[["Name",brief.business_name],["Industry",brief.industry],["What they do",brief.business_description],["Current website",brief.current_website,"link"]]],
+    ["Business",[["Name",brief.business_name],...(brief.industry?[["Industry",brief.industry]]:[]),["What they do",brief.business_description],["Current website",brief.current_website,"link"]]],
     ["Website",[["Goals",list(brief.main_goals)],["Pages",list([...(brief.page_structure||[]),...(brief.custom_pages||[]).filter(page=>!(brief.page_structure||[]).includes(page))])],["Extras",list(brief.required_features)]]],
     ["Look",[["Style",brief.design_style],["Colours",list(brief.brand_colors)],["Sites they like",list(brief.reference_sites),"links"]]],
-    ["Plan and timing",[["Plan",brief.budget_range],["Launch date",brief.target_launch_date],["Domain and hosting",hosting],["Notes",brief.additional_notes]]],
+    ["Plan and timing",[["Plan",brief.budget_range],["Launch date",brief.target_launch_date?new Date(`${brief.target_launch_date}T12:00:00`).toLocaleDateString(undefined,{year:"numeric",month:"long",day:"numeric"}):""],["Domain and hosting",hosting],["Notes",brief.additional_notes]]],
     ["Proposal",[["Price",brief.proposal_amount_cents?formatCad(brief.proposal_amount_cents):""],["Delivery",brief.proposal_delivery_days?`${brief.proposal_delivery_days} days`:""],["Scope",brief.proposal_summary]]]
   ];
   const link=value=>{const href=/^https?:\/\//i.test(value)?value:`https://${value}`;return <a href={href} target="_blank" rel="noreferrer">{value}</a>;};
@@ -1476,16 +1468,16 @@ function BriefFacts({brief}){
 
 function useProjectTodos(brief){
   const [todos,setTodos]=useState({files:[],approvals:[],contracts:[],loaded:false});
-  const load=useCallback(async()=>{if(!brief?.id){setTodos({files:[],approvals:[],contracts:[],loaded:true});return;}const supabase=getSupabaseBrowserClient();if(!supabase)return;const [files,approvals,contracts]=await Promise.all([supabase.from("file_requests").select("id,title").eq("project_id",brief.id).eq("status","pending"),supabase.from("approvals").select("id,title").eq("project_id",brief.id).eq("status","pending"),supabase.from("contracts").select("id,title").eq("project_id",brief.id).eq("status","pending")]);setTodos({files:files.data||[],approvals:approvals.data||[],contracts:contracts.data||[],loaded:true});},[brief?.id]);
-  useEffect(()=>{load();if(!brief?.id)return undefined;const supabase=getSupabaseBrowserClient();if(!supabase)return undefined;const channel=supabase.channel(`project-todos-${brief.id}`).on("postgres_changes",{event:"*",schema:"public",table:"file_requests",filter:`project_id=eq.${brief.id}`},load).on("postgres_changes",{event:"*",schema:"public",table:"approvals",filter:`project_id=eq.${brief.id}`},load).on("postgres_changes",{event:"*",schema:"public",table:"contracts",filter:`project_id=eq.${brief.id}`},load).subscribe();return()=>supabase.removeChannel(channel);},[brief?.id,load]);
+  const load=useCallback(async()=>{if(!brief?.id){setTodos({files:[],approvals:[],contracts:[],loaded:true});return;}const supabase=getSupabaseBrowserClient();if(!supabase)return;const [files,approvals,contracts]=await Promise.all([supabase.from("file_requests").select("id,title").eq("project_id",brief.id).eq("status","pending"),supabase.from("approvals").select("id,title").eq("project_id",brief.id).eq("status","pending"),signCall("me","list")]);setTodos({files:files.data||[],approvals:approvals.data||[],contracts:(contracts?.ok?contracts.items||[]:[]).filter(item=>["sent","viewed"].includes(item.status)).map(item=>({id:item.id,title:item.title})),loaded:true});},[brief?.id]);
+  useEffect(()=>{load();if(!brief?.id)return undefined;const supabase=getSupabaseBrowserClient();if(!supabase)return undefined;const channel=supabase.channel(`project-todos-${brief.id}`).on("postgres_changes",{event:"*",schema:"public",table:"file_requests",filter:`project_id=eq.${brief.id}`},load).on("postgres_changes",{event:"*",schema:"public",table:"approvals",filter:`project_id=eq.${brief.id}`},load).subscribe();return()=>supabase.removeChannel(channel);},[brief?.id,load]);
   return todos;
 }
 function nextStepFor(brief,todos){
   const status=brief?.status||"draft";
-  if(todos.contracts.length)return ["Sign your agreement","Read the scope and terms, then sign with your typed name.","Read and sign","Agreements"];
+  if(todos.contracts.length)return ["Sign your agreement","Read it, then sign online. It takes a minute.","Read and sign","Agreements"];
   if(paymentDue(brief)){const schedule=paymentSchedule(brief);const what=schedule.plan==="split"?(schedule.paid>0?"Your balance is due":"Your deposit is due"):"Your payment is due";return [what,`${formatCad(schedule.dueNow)} for ${brief.business_name||"your website"}. Pay by card or Interac e-Transfer.`,"Pay now","Payments"];}
-  if(todos.approvals.length)return [todos.approvals.length===1?`“${todos.approvals[0].title}” is ready for you`:`${todos.approvals.length} items are ready for you`,"Take a look, then approve or tell us what to change.","Review now","Approvals"];
-  if(todos.files.length)return [todos.files.length===1?`We need “${todos.files[0].title}”`:`We need ${todos.files.length} things from you`,todos.files.length===1?"Attach a file or type a short answer.":"Attach a file or type a short answer for each one.",todos.files.length===1?"Send it":"Send them","Assets"];
+  if(todos.approvals.length)return [todos.approvals.length===1?`${todos.approvals[0].title} is ready for you`:`${todos.approvals.length} items are ready for you`,"Take a look, then approve or tell us what to change.","Review now","Approvals"];
+  if(todos.files.length)return [todos.files.length===1?"One thing we need from you":`${todos.files.length} things we need from you`,todos.files.length===1?`${todos.files[0].title}. Attach a file or type a short answer.`:`${todos.files.slice(0,3).map(item=>item.title).join(", ")}${todos.files.length>3?" and more":""}. Attach a file or type a short answer for each.`,todos.files.length===1?"Send it":"Send them","Assets"];
   return nextSteps[status]||nextSteps.in_progress;
 }
 
