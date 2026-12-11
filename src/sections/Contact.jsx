@@ -278,7 +278,7 @@ export default function Contact() {
                     <li><b>2</b> Or message us on WhatsApp if it&apos;s time-sensitive.</li>
                   </ul>
                   <div className="flex flex-wrap gap-3">
-                    <Button href="/portal" arrow>Start your project brief</Button>
+                    <Button href={selectedPackage ? `/portal?plan=${encodeURIComponent(selectedPackage)}` : "/portal"} arrow>Start your project brief</Button>
                     <Button variant="secondary" href={whatsapp.web} external onClick={openWhatsApp}>WhatsApp us</Button>
                   </div>
                   <button type="button" onClick={sendAnother} className="mk-link-button">Send another message</button>

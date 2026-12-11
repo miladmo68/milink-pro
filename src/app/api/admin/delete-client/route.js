@@ -18,7 +18,7 @@ export async function POST(request) {
   const { data: callerData, error: callerError } = await callerClient.auth.getUser(token);
   const callerEmail = callerData.user?.email?.toLowerCase();
   const serviceForCheck = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-  if (callerError || !callerEmail || !(await isAdminAccount(serviceForCheck, callerData.user))) return NextResponse.json({ error: "Only MIlink administrators can delete clients." }, { status: 403 });
+  if (callerError || !callerEmail || !(await isAdminAccount(serviceForCheck, callerData.user))) return NextResponse.json({ error: "Only MiLink administrators can delete clients." }, { status: 403 });
 
   const adminClient = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: targetData, error: targetError } = await adminClient.auth.admin.getUserById(clientId);

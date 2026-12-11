@@ -30,6 +30,9 @@ export default function ClientPortal() {
       if (admin) router.replace("/admin");
       else setAuthenticated(true);
     };
+    // Keep the plan chosen on the public site so the brief can start with it, even after sign-up.
+    const plan = new URLSearchParams(window.location.search).get("plan");
+    if (plan) { try { window.localStorage.setItem("milink-plan", plan.slice(0, 40)); } catch {} }
     if (new URLSearchParams(window.location.search).get("verified") === "true") setAuthNotice("Email verified successfully. Sign in to access your workspace.");
     supabase.auth.getUser().then(({ data }) => applyUser(data.user));
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
