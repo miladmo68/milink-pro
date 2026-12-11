@@ -179,6 +179,22 @@ export const work = [
     liveUrl: "https://peg-studio-ten.vercel.app/",
     shots: { desktop: shot("peg-studio", "desktop", 1200, 3382), mobile: shot("peg-studio", "mobile", 390, 7091) },
   },
+  {
+    id: "p9", slug: "portfolio-website", title: "Portfolio website",
+    summary: "Developer portfolio site with a dark, animated layout, project showcases and a contact form.",
+    tags: ["Web design", "Development", "Portfolio"],
+    tint: [255, 122, 26],
+    liveUrl: "https://miladweb.com/",
+    shots: { desktop: shot("portfolio-website", "desktop", 1200, 8392), mobile: shot("portfolio-website", "mobile", 390, 15984) },
+  },
+  {
+    id: "p10", slug: "milink-stack", title: "Milink Stack",
+    summary: "Marketing site for a free full-stack learning platform, with its learning path, course library and FAQ.",
+    tags: ["Web design", "Development", "Education"],
+    tint: [99, 91, 230],
+    liveUrl: "https://stack.milink.ca/",
+    shots: { desktop: shot("milink-stack", "desktop", 1200, 4481), mobile: shot("milink-stack", "mobile", 390, 7252) },
+  },
 ];
 
 export const pricing = [
