@@ -7,7 +7,7 @@ import { STATUS, fmtDate, signCall } from "./signApi.js";
 const cx = (...v) => v.filter(Boolean).join(" ");
 
 /** "My agreements" for a signed-in client: only their own, with a button that opens the signing page or the signed PDF. */
-export default function MemberAgreements() {
+export default function MemberAgreements({ embedded = false, hideEmpty = false }) {
   const [items, setItems] = useState(null);
   const [error, setError] = useState("");
   useEffect(() => { signCall("me", "list").then((r) => (r.ok ? setItems(r.items) : setError(r.error))); }, []);
@@ -22,25 +22,27 @@ export default function MemberAgreements() {
   };
 
   return (
-    <div className="d-page">
-      <div className="d-page-head"><h2>Agreements</h2><p>Agreements Milink has sent you to review and sign.</p></div>
+    <div className={embedded ? "d-stack" : "d-page"}>
+      {!embedded && <div className="d-page-head"><h2>Agreements</h2><p>Agreements Milink has sent you to review and sign.</p></div>}
       {error && <div className="d-notice is-stop" role="alert">{error}</div>}
-      <section className="d-panel" aria-label="Your agreements">
+      {!(hideEmpty && items !== null && !items.length) && <section className="d-panel" aria-label="Your agreements">
         {items === null ? <div className="d-panel-body"><p>Loading…</p></div> : items.length ? (
           <ul className="d-list">{items.map((a) => {
             const [label, tone] = STATUS[a.status] || [a.status, "is-plain"];
             return (
-              <li key={a.id} className="d-queue-row">
+              <li key={a.id} className="d-agree-row">
                 <span className="d-row-icon is-brand"><FileSignature size={18} /></span>
                 <span className="d-row-main"><b>{a.title}</b><small>{a.reference} · sent {fmtDate(a.sent_at)}</small></span>
                 <span className={cx("d-pill", tone)}>{a.status === "awaiting_milink" ? "Signed by you, waiting for Milink" : label}</span>
+                <span className="d-agree-actions">
                 {["sent", "viewed"].includes(a.status) && <button type="button" className="d-btn is-sm is-primary" onClick={() => open(a.id)}>Review and sign</button>}
                 {a.status === "completed" && <><button type="button" className="d-btn is-sm" onClick={() => download(a.id, "final")}><Download size={14} /> Signed PDF</button><button type="button" className="d-btn is-sm" onClick={() => download(a.id, "certificate")}>Certificate</button></>}
+                </span>
               </li>
             );
           })}</ul>
         ) : <div className="d-empty"><FileSignature size={28} aria-hidden="true" /><p>No agreements yet. When Milink sends you one, it appears here and in your email.</p></div>}
-      </section>
+      </section>}
     </div>
   );
 }

@@ -9,8 +9,8 @@ const clientTabs = {
   assets: "Assets",
   messages: "Messages",
   approvals: "Approvals",
-  contract: "Contracts",
-  contracts: "Contracts",
+  contract: "Agreements",
+  contracts: "Agreements",
   handoff: "Handoff & Docs",
   handoff_docs: "Handoff & Docs",
   payments: "Payments",
@@ -69,7 +69,7 @@ function fallbackSection(kind, admin) {
   if (kind === "message") return "Messages";
   if (kind === "file_request") return "Assets";
   if (kind === "approval") return "Approvals";
-  if (kind === "contract") return "Contracts";
+  if (kind === "contract") return "Agreements";
   if (kind === "payment") return "Payments";
   if (kind === "brief") return "Project brief";
   if (kind === "handoff") return "Handoff & Docs";

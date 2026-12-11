@@ -16,7 +16,7 @@ const MemberAgreements=dynamic(()=>import("../sign/MemberAgreements.jsx"),{ssr:f
 import { signCall } from "../sign/signApi.js";
 
 
-const clientNav=[["Overview",LayoutDashboard],["Project brief",FileText],["Assets",FolderKanban],["Messages",MessageCircle],["Approvals",ShieldCheck],["Contracts",FileSignature],["Handoff & Docs",FileArchive],["Payments",CircleDollarSign],["Agreements",FileSignature]];
+const clientNav=[["Overview",LayoutDashboard],["Project brief",FileText],["Assets",FolderKanban],["Messages",MessageCircle],["Approvals",ShieldCheck],["Agreements",FileSignature],["Handoff & Docs",FileArchive],["Payments",CircleDollarSign]];
 const adminNav=[["Action Center",LayoutDashboard],["Clients",Users],["Projects",FolderKanban],["Messages",MessageCircle],["Payments",CircleDollarSign],["Agreements",FileSignature],["Insights",BarChart3]];
 const steps=[["About you",Building2],["Your website",Target],["Look & files",Palette],["Timing & send",CalendarDays]];
 const goals=["Generate leads","Sell online","Accept bookings","Build trust","Show my work","Grow an audience"], features=["Contact form","Online store","Booking system","Multilingual","SEO foundation","Google Maps","Blog","Analytics"], pages=["Home","About","Services","Portfolio","Testimonials","Contact","FAQ","Blog"];
@@ -79,12 +79,12 @@ function AdminModal({children,onClose,danger=false,label="Dialog",heading,wide=f
 
 export function ClientExperience({onSignOut}){
   const [section,setSection]=useState("Overview"),[projects,setProjects]=useState([]),[projectId,setProjectId]=useState(""),[projectsLoading,setProjectsLoading]=useState(true);
-  const updateUrl=useCallback((nextSection,nextProjectId,{replace=true}={})=>{if(typeof window==="undefined")return;const tabs={Overview:"overview","Project brief":"brief",Assets:"assets",Messages:"messages",Approvals:"approvals",Contracts:"contracts","Handoff & Docs":"handoff",Payments:"payments",Agreements:"agreements",Profile:"profile"};const url=new URL(window.location.href);url.searchParams.set("tab",tabs[nextSection]||"overview");if(nextProjectId)url.searchParams.set("project",nextProjectId);else url.searchParams.delete("project");window.history[replace?"replaceState":"pushState"]({},"",url);},[]);
+  const updateUrl=useCallback((nextSection,nextProjectId,{replace=true}={})=>{if(typeof window==="undefined")return;const tabs={Overview:"overview","Project brief":"brief",Assets:"assets",Messages:"messages",Approvals:"approvals","Handoff & Docs":"handoff",Payments:"payments",Agreements:"agreements",Profile:"profile"};const url=new URL(window.location.href);url.searchParams.set("tab",tabs[nextSection]||"overview");if(nextProjectId)url.searchParams.set("project",nextProjectId);else url.searchParams.delete("project");window.history[replace?"replaceState":"pushState"]({},"",url);},[]);
   const navigate=useCallback((next,nextProjectId=projectId)=>{setSection(next);if(nextProjectId!==projectId)setProjectId(nextProjectId);updateUrl(next,nextProjectId);},[projectId,updateUrl]);
   const refreshProjects=useClientProjectsRealtime(setProjects,setProjectsLoading);
   const [hasAgreements,setHasAgreements]=useState(false);
   useEffect(()=>{let live=true;signCall("me","list").then(r=>{if(live&&r.ok&&r.items?.length)setHasAgreements(true);});return()=>{live=false;};},[]);
-  useEffect(()=>{const params=new URLSearchParams(window.location.search);const tab=params.get("tab")?.toLowerCase();const requestedProject=params.get("project")||"";const destinations={messages:"Messages",assets:"Assets",overview:"Overview",brief:"Project brief",approvals:"Approvals",contracts:"Contracts",handoff:"Handoff & Docs",profile:"Profile",payments:"Payments",agreements:"Agreements"};if(destinations[tab])setSection(destinations[tab]);setProjectId(requestedProject);},[]);
+  useEffect(()=>{const params=new URLSearchParams(window.location.search);const tab=params.get("tab")?.toLowerCase();const requestedProject=params.get("project")||"";const destinations={messages:"Messages",assets:"Assets",overview:"Overview",brief:"Project brief",approvals:"Approvals",contracts:"Agreements",handoff:"Handoff & Docs",profile:"Profile",payments:"Payments",agreements:"Agreements"};if(destinations[tab])setSection(destinations[tab]);setProjectId(requestedProject);},[]);
   useEffect(()=>{if(projectsLoading)return;if(projectId==="new")return;const exists=projects.some(project=>project.id===projectId);const resolved=exists?projectId:(projects[0]?.id||"");if(resolved!==projectId){setProjectId(resolved);updateUrl(section,resolved);}},[projects,projectsLoading,projectId,section,updateUrl]);
   const brief=projects.find(project=>project.id===projectId)||null;
   const chooseProject=useCallback(id=>{setProjectId(id);updateUrl(section,id);},[section,updateUrl]);
@@ -93,8 +93,8 @@ export function ClientExperience({onSignOut}){
   const handleNotificationNavigate=useCallback(target=>{const nextProjectId=target.projectId||projectId;navigate(target.section,nextProjectId);},[navigate,projectId]);
   // A new client sees only what they can act on; the rest appears as the project moves on.
   // The section being viewed (for example opened from a notification) always stays listed.
-  const visibleNav=useMemo(()=>{const status=brief?.status;const stages=["draft","submitted","reviewing","proposal_sent","in_progress","client_review","completed"];const at=stages.indexOf(status);const show={Overview:true,"Project brief":true,Messages:true,Assets:Boolean(brief),Contracts:at>=3,Payments:at>=3,Approvals:at>=4,"Handoff & Docs":at>=5,Agreements:hasAgreements};return clientNav.filter(([label])=>show[label]||label===section);},[brief,section,hasAgreements]);
-  return <Shell mode="client" section={section} setSection={navigate} navItems={visibleNav} context={brief?.business_name||(projectsLoading?"":"New project")} onNotificationNavigate={handleNotificationNavigate} onSignOut={onSignOut} projectSwitcher={<ProjectSwitcher projects={projects} activeProject={brief} loading={projectsLoading} onSelect={chooseProject} onStartNew={startNewProject}/>}>{section==="Overview"&&<><ClientHome brief={brief} onBriefChange={handleBriefChange} open={()=>navigate("Project brief")} message={()=>navigate("Messages")} go={navigate}/></>} {section==="Project brief"&&<Brief brief={brief} newProject={projectId==="new"} onChange={handleBriefChange}/>} {section==="Assets"&&<Assets brief={brief}/>} {section==="Messages"&&<ClientMessages brief={brief}/>} {section==="Profile"&&<ProfileSettings/>} {section==="Approvals"&&<ClientApprovals brief={brief}/>} {section==="Contracts"&&<ClientContracts brief={brief}/>} {section==="Handoff & Docs"&&<ProjectHandoffHub brief={brief} onMessage={()=>navigate("Messages")}/>} {section==="Payments"&&<ClientPayments brief={brief} onRefresh={refreshProjects}/>} {section==="Agreements"&&<MemberAgreements/>}</Shell>;
+  const visibleNav=useMemo(()=>{const status=brief?.status;const stages=["draft","submitted","reviewing","proposal_sent","in_progress","client_review","completed"];const at=stages.indexOf(status);const show={Overview:true,"Project brief":true,Messages:true,Assets:Boolean(brief),Payments:at>=3,Approvals:at>=4,"Handoff & Docs":at>=5,Agreements:at>=3||hasAgreements};return clientNav.filter(([label])=>show[label]||label===section);},[brief,section,hasAgreements]);
+  return <Shell mode="client" section={section} setSection={navigate} navItems={visibleNav} context={brief?.business_name||(projectsLoading?"":"New project")} onNotificationNavigate={handleNotificationNavigate} onSignOut={onSignOut} projectSwitcher={<ProjectSwitcher projects={projects} activeProject={brief} loading={projectsLoading} onSelect={chooseProject} onStartNew={startNewProject}/>}>{section==="Overview"&&<><ClientHome brief={brief} onBriefChange={handleBriefChange} open={()=>navigate("Project brief")} message={()=>navigate("Messages")} go={navigate}/></>} {section==="Project brief"&&<Brief brief={brief} newProject={projectId==="new"} onChange={handleBriefChange}/>} {section==="Assets"&&<Assets brief={brief}/>} {section==="Messages"&&<ClientMessages brief={brief}/>} {section==="Profile"&&<ProfileSettings/>} {section==="Approvals"&&<ClientApprovals brief={brief}/>} {section==="Handoff & Docs"&&<ProjectHandoffHub brief={brief} onMessage={()=>navigate("Messages")}/>} {section==="Payments"&&<ClientPayments brief={brief} onRefresh={refreshProjects}/>} {section==="Agreements"&&<ClientAgreements brief={brief}/>}</Shell>;
 }
 
 const profileDefaults={full_name:"",company_name:"",job_title:"",phone:"",company_website:"",timezone:"America/Toronto",preferred_contact:"email",notification_email_mode:"instant"};
@@ -511,7 +511,7 @@ function ClientFullViewInner({record,brief,projects,activeProjectId,onSelectProj
   const [notice,setNotice]=useState(null);
   const [savingStage,setSavingStage]=useState(false);
   const [tab,setTab]=useState("brief");
-  const tabs=[["brief","Brief"],["work","Work"],["files","Files"],["contract","Contract"],["handoff","Handoff"],["activity","Activity"]];
+  const tabs=[["brief","Brief"],["work","Work"],["files","Files"],["contract","Agreement"],["handoff","Handoff"],["activity","Activity"]];
   const tabOf={assets:"files","request-file":"files",approvals:"work",contracts:"contract",activity:"activity"};
   const reveal=(id,block="start",delay=100)=>{setTab(tabOf[id]||"brief");window.setTimeout(()=>document.getElementById(id==="request-file"?"mi-request-file":`mi-project-${id}`)?.scrollIntoView({behavior:"smooth",block}),delay);};
   useEffect(()=>{setTab("brief");setNotice(null);},[brief?.id]);
@@ -578,7 +578,7 @@ function ProposalModal({quote,setQuote,onClose,onSubmit,brief}) {
   const valid=Number(quote.amount)>0;
   return <AdminModal label="Send a proposal" heading="Send a proposal" onClose={onClose}>
     <div className="d-modal-body">
-      <p className="d-muted-text" style={{margin:0}}>The client sees this on their overview and in Contracts, and gets an email.{asked&&<> They asked for {asked}.</>}</p>
+      <p className="d-muted-text" style={{margin:0}}>The client sees this on their overview and in Agreements, and gets an email.{asked&&<> They asked for {asked}.</>}</p>
       <div className="d-fields d-fields-2">
         <label className="d-field"><span>Price in CAD <em aria-hidden="true">*</em></span><input type="number" min="0" inputMode="decimal" value={quote.amount} onChange={event=>setQuote(current=>({...current,amount:event.target.value}))} placeholder="e.g. 1899"/></label>
         <label className="d-field"><span>Delivery in days</span><input type="number" min="0" inputMode="numeric" value={quote.days} onChange={event=>setQuote(current=>({...current,days:event.target.value}))} placeholder="e.g. 21"/></label>
@@ -708,7 +708,7 @@ function AdminCommandPalette({open,onClose,onNavigate,onOpenClient,onOpenProject
       ["Clients",clientMatches],
       ["Messages",messageMatches],
       ["Files",fileMatches],
-      ["Contracts",contractMatches],
+      ["Agreements",contractMatches],
       ["Approvals",approvalMatches],
     ].filter(([,items])=>items.length);
     return {navigation,theme,groups,flat:[...navigation,theme,...groups.flatMap(([,items])=>items)]};
@@ -914,7 +914,7 @@ function NotificationPopover({notes,unread,now,onNavigate,onDismiss,onMarkAll,on
 function notificationLabel(value="") { return value.trim().toLowerCase()==="new project message" ? "New message" : value; }
 
 function WaitingStrip({brief,go,todos}){
-  const rows=[...todos.contracts.map(item=>({key:`c-${item.id}`,icon:FileSignature,title:item.title,detail:"Ready for your signature",action:"Sign",to:"Contracts"})),...(paymentDue(brief)?[{key:"pay",icon:CircleDollarSign,title:`Payment of ${formatCad(paymentSchedule(brief).dueNow)}`,detail:"Pay by card or Interac e-Transfer",action:"Pay",to:"Payments"}]:[]),...todos.approvals.map(item=>({key:`a-${item.id}`,icon:ShieldCheck,title:item.title,detail:"Waiting for your approval",action:"Review",to:"Approvals"})),...todos.files.map(item=>({key:`f-${item.id}`,icon:Upload,title:item.title,detail:"MIlink asked for this file",action:"Upload",to:"Assets"}))];
+  const rows=[...todos.contracts.map(item=>({key:`c-${item.id}`,icon:FileSignature,title:item.title,detail:"Ready for your signature",action:"Sign",to:"Agreements"})),...(paymentDue(brief)?[{key:"pay",icon:CircleDollarSign,title:`Payment of ${formatCad(paymentSchedule(brief).dueNow)}`,detail:"Pay by card or Interac e-Transfer",action:"Pay",to:"Payments"}]:[]),...todos.approvals.map(item=>({key:`a-${item.id}`,icon:ShieldCheck,title:item.title,detail:"Waiting for your approval",action:"Review",to:"Approvals"})),...todos.files.map(item=>({key:`f-${item.id}`,icon:Upload,title:item.title,detail:"MIlink asked for this file",action:"Upload",to:"Assets"}))];
   if(!rows.length)return null;
   return <section className="d-panel d-waiting" aria-label="Waiting for you">
     <div className="d-panel-head"><div><h3>Waiting for you</h3><p>{rows.length===1?"One thing needs your input to keep the project moving.":`${rows.length} things need your input to keep the project moving.`}</p></div></div>
@@ -922,7 +922,7 @@ function WaitingStrip({brief,go,todos}){
   </section>;
 }
 
-const nextSteps={draft:["Finish your project brief","Four short steps. We start as soon as you send it.","Continue the brief","Project brief"],submitted:["We are reviewing your brief","Nothing is needed from you right now. You can add your logo and photos while you wait.","Add files","Assets"],reviewing:["We are reviewing your brief","Nothing is needed from you right now. You can add your logo and photos while you wait.","Add files","Assets"],proposal_sent:["Your proposal is ready","Read the scope and price, then sign the agreement to start.","Review the proposal","Contracts"],in_progress:["We are building your website","Updates appear below as we go. Questions are always welcome.","Message the team","Messages"],client_review:["Your website is ready for review","Check it, then approve it or tell us what to change.","Review now","Approvals"],completed:["Your website is live","Your logins and training notes are in Handoff.","Open handoff","Handoff & Docs"]};
+const nextSteps={draft:["Finish your project brief","Four short steps. We start as soon as you send it.","Continue the brief","Project brief"],submitted:["We are reviewing your brief","Nothing is needed from you right now. You can add your logo and photos while you wait.","Add files","Assets"],reviewing:["We are reviewing your brief","Nothing is needed from you right now. You can add your logo and photos while you wait.","Add files","Assets"],proposal_sent:["Your proposal is ready","Read the scope and price, then sign the agreement to start.","Review the proposal","Agreements"],in_progress:["We are building your website","Updates appear below as we go. Questions are always welcome.","Message the team","Messages"],client_review:["Your website is ready for review","Check it, then approve it or tell us what to change.","Review now","Approvals"],completed:["Your website is live","Your logins and training notes are in Handoff.","Open handoff","Handoff & Docs"]};
 function ClientHome({brief,onBriefChange,open,message,go}){
   const status=brief?.status||"draft";
   const todos=useProjectTodos(brief&&status!=="draft"?brief:null);
@@ -1179,14 +1179,24 @@ const contractDate=value=>value?new Date(value).toLocaleString(undefined,{month:
 const contractStatusLabel=status=>({pending:"Ready to sign",signed:"Signed",declined:"Declined"}[status]||title(status||"pending"));
 function ContractBadge({status}){return <span className={cx("d-pill",status==="signed"?"is-go":status==="declined"?"is-stop":"is-wait")}>{contractStatusLabel(status)}</span>}
 
-function ClientContracts({brief}) {
+function ClientAgreements({brief}) {
+  const [legacyCount,setLegacyCount]=useState(0);
+  return <div className="d-page">
+    <div className="d-page-head"><h2>Agreements</h2><p>Read, sign and download your agreements. Ask in Messages if anything is unclear.</p></div>
+    <MemberAgreements embedded hideEmpty={legacyCount>0}/>
+    <ClientContracts brief={brief} embedded onCount={setLegacyCount}/>
+  </div>;
+}
+function ClientContracts({brief,embedded=false,onCount}) {
   const [contracts,setContracts]=useState([]),[loading,setLoading]=useState(true),[notice,setNotice]=useState(null),[signers,setSigners]=useState({}),[declines,setDeclines]=useState({}),[openDecline,setOpenDecline]=useState(""),[busy,setBusy]=useState("");
   const load=useCallback(async()=>{if(!brief?.id){setContracts([]);setLoading(false);return;}const supabase=getSupabaseBrowserClient();if(!supabase){setLoading(false);return;}const {data,error}=await supabase.from("contracts").select("*").eq("project_id",brief.id).order("created_at",{ascending:false});if(error){console.error("Could not load contracts",error);setNotice({tone:"stop",text:error.message});}else setContracts(data||[]);setLoading(false);},[brief?.id]);
   useEffect(()=>{load();if(!brief?.id)return undefined;const supabase=getSupabaseBrowserClient();if(!supabase)return undefined;const channel=supabase.channel(`client-contracts-${brief.id}`).on("postgres_changes",{event:"*",schema:"public",table:"contracts",filter:`project_id=eq.${brief.id}`},load).subscribe();return()=>supabase.removeChannel(channel);},[brief?.id,load]);
   const decide=async(contract,status)=>{const signer=(signers[contract.id]||"").trim(),reason=(declines[contract.id]||"").trim();if(status==="signed"&&signer.length<3){setNotice({tone:"wait",text:"Type your full name to sign."});return;}if(status==="declined"&&!reason){setNotice({tone:"wait",text:"Tell us briefly what you would like changed."});return;}setBusy(contract.id);setNotice(null);const payload=status==="signed"?{status,signer_name:signer,signer_signature:signer}:{status,decline_reason:reason};const {data,error}=await getSupabaseBrowserClient().from("contracts").update(payload).eq("id",contract.id).eq("project_id",brief.id).select().single();setBusy("");if(error){setNotice({tone:"stop",text:error.message});return;}setContracts(current=>current.map(item=>item.id===contract.id?data:item));dispatchEmailEvent("contract_decided",contract.id);if(status==="signed")stampContract(contract.id);setOpenDecline("");setNotice({tone:"go",text:status==="signed"?"Signed. MIlink has been notified and will start work.":"Your note was sent to MIlink. We will follow up with an updated agreement."});};
   const proposalAmount=Number(brief?.proposal_amount_cents||0);
-  return <div className="d-page">
-    <div className="d-page-head"><h2>Proposal and agreement</h2><p>Read the scope and price, then sign with your typed name. Ask in Messages if anything is unclear.</p></div>
+  useEffect(()=>{onCount?.(contracts.length);},[contracts.length,onCount]);
+  if(embedded&&(loading||!contracts.length))return null;
+  return <div className={embedded?"d-stack":"d-page"}>
+    {!embedded&&<div className="d-page-head"><h2>Proposal and agreement</h2><p>Read the scope and price, then sign with your typed name. Ask in Messages if anything is unclear.</p></div>}
     {brief?.proposal_summary||proposalAmount>0?<section className="d-panel d-proposal"><div className="d-proposal-figures">{proposalAmount>0&&<div><small>Price</small><b className="d-num">{formatCad(proposalAmount)}</b></div>}{brief?.proposal_delivery_days?<div><small>Delivery</small><b className="d-num">{brief.proposal_delivery_days} days</b></div>:null}</div>{brief?.proposal_summary&&<p className="d-card-text">{brief.proposal_summary}</p>}</section>:null}
     {notice&&<div className={cx("d-notice",`is-${notice.tone}`)} role="status">{notice.text}</div>}
     {loading?<Loading label="Loading agreements…" compact/>:!contracts.length?<Empty icon={FileSignature} title="No agreement yet" copy="Once your proposal is ready, the agreement appears here to read and sign."/>:<div className="d-cards">{contracts.map(contract=><article className={cx("d-panel","d-card",contract.status==="pending"&&"is-attention")} key={contract.id}>
@@ -1481,7 +1491,7 @@ function useProjectTodos(brief){
 }
 function nextStepFor(brief,todos){
   const status=brief?.status||"draft";
-  if(todos.contracts.length)return ["Sign your agreement","Read the scope and terms, then sign with your typed name.","Read and sign","Contracts"];
+  if(todos.contracts.length)return ["Sign your agreement","Read the scope and terms, then sign with your typed name.","Read and sign","Agreements"];
   if(paymentDue(brief)){const schedule=paymentSchedule(brief);const what=schedule.plan==="split"?(schedule.paid>0?"Your balance is due":"Your deposit is due"):"Your payment is due";return [what,`${formatCad(schedule.dueNow)} for ${brief.business_name||"your website"}. Pay by card or Interac e-Transfer.`,"Pay now","Payments"];}
   if(todos.approvals.length)return [todos.approvals.length===1?`“${todos.approvals[0].title}” is ready for you`:`${todos.approvals.length} items are ready for you`,"Take a look, then approve or tell us what to change.","Review now","Approvals"];
   if(todos.files.length)return [todos.files.length===1?`We need “${todos.files[0].title}”`:`We need ${todos.files.length} files from you`,"Send them when you can, or leave a note if you do not have them yet.","Send files","Assets"];

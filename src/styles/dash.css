@@ -1118,3 +1118,16 @@ html.mi-portal-light:has(.d-app), html.mi-portal-light:has(.d-app) body { backgr
 @media (min-width: 900px) { .d-lanes { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; } }
 @media (min-width: 1280px) { .d-lanes { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 @media (prefers-reduced-motion: reduce) { .d-pcard { transition: none; } .d-pcard:hover { transform: none; } }
+
+/* ---------- Client "Agreements" list ---------- */
+.d-agree-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px 14px; padding: var(--d-space-4); border-top: 1px solid var(--d-line); }
+.d-agree-row:first-child { border-top: 0; }
+.d-agree-row .d-row-main { align-self: center; }
+.d-agree-row > .d-pill { grid-column: 2; justify-self: start; }
+.d-agree-actions { grid-column: 2; display: flex; flex-wrap: wrap; gap: 8px; }
+.d-agree-actions:empty { display: none; }
+.d-agree-actions .d-btn { width: auto; flex: 0 0 auto; }
+@media (min-width: 720px) {
+  .d-agree-row { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+  .d-agree-row > .d-pill, .d-agree-actions { grid-column: auto; }
+}
