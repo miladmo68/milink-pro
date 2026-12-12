@@ -56,7 +56,8 @@ const noteStyle={message:[MessageCircle,"is-brand"],contract:[FileSignature,"is-
 const actionKinds=["contract","approval","file_request"];
 const cx=(...v)=>v.filter(Boolean).join(" "); const title=(v="draft")=>v.replaceAll("_"," ").replace(/\b\w/g,x=>x.toUpperCase()); const initials=(v="MI")=>String(v||"MI").split(/\s+/).map(x=>x.replace(/[^\p{L}\p{N}]/gu,"")[0]).filter(Boolean).join("").slice(0,2).toUpperCase()||"MI";
 const clientProjects=client=>client?.project_briefs||[];
-const awaitingProposal=projects=>(projects||[]).find(project=>["draft","submitted","reviewing"].includes(project.status||"draft"));
+// Clients can run several projects at once. Only an untouched blank draft is reused, so pressing "Start a new project" twice does not leave empty projects behind.
+const blankDraft=projects=>(projects||[]).find(project=>(project.status||"draft")==="draft"&&!String(project.business_name||"").trim());
 const latestClientProject=client=>clientProjects(client)[0]||null;
 // A directory row can represent several projects. Surface the most urgent
 // health signal rather than silently hiding risk behind the newest project.
@@ -96,7 +97,7 @@ export function ClientExperience({onSignOut}){
   useEffect(()=>{if(projectsLoading)return;if(projectId==="new")return;const exists=projects.some(project=>project.id===projectId);const resolved=exists?projectId:(projects[0]?.id||"");if(resolved!==projectId){setProjectId(resolved);updateUrl(section,resolved);}},[projects,projectsLoading,projectId,section,updateUrl]);
   const brief=projects.find(project=>project.id===projectId)||null;
   const chooseProject=useCallback(id=>{setProjectId(id);updateUrl(section,id);},[section,updateUrl]);
-  const startNewProject=useCallback(()=>{if(awaitingProposal(projects)){chooseProject(awaitingProposal(projects).id);return;}setProjectId("new");setSection("Project brief");updateUrl("Project brief","new");},[updateUrl,projects,chooseProject]);
+  const startNewProject=useCallback(()=>{const blank=blankDraft(projects);if(blank){chooseProject(blank.id);setSection("Project brief");updateUrl("Project brief",blank.id);return;}setProjectId("new");setSection("Project brief");updateUrl("Project brief","new");},[updateUrl,projects,chooseProject]);
   const handleBriefChange=useCallback(updated=>{if(!updated?.id)return;setProjects(current=>[updated,...current.filter(project=>project.id!==updated.id)].sort((a,b)=>new Date(b.updated_at||b.created_at||0)-new Date(a.updated_at||a.created_at||0)));setProjectId(updated.id);updateUrl(section,updated.id);},[section,updateUrl]);
   const handleNotificationNavigate=useCallback(target=>{const nextProjectId=target.projectId||projectId;navigate(target.section,nextProjectId);},[navigate,projectId]);
   // A new client sees only what they can act on; the rest appears as the project moves on.
@@ -739,7 +740,6 @@ function AdminCommandPalette({open,onClose,onNavigate,onOpenClient,onOpenProject
 function ProjectSwitcher({projects,activeProject,loading,onSelect,onStartNew}) {
   const [open,setOpen]=useState(false),desktop=useIsDesktop(),ref=useRef(null);
   useDismiss(open&&desktop,setOpen,ref);
-  const blocker=awaitingProposal(projects);
   const display=activeProject?.business_name||activeProject?.industry||(loading?"Loading…":"No project yet");
   const pick=id=>{onSelect(id);setOpen(false);};
   const body=<div className="d-menu">
@@ -750,7 +750,7 @@ function ProjectSwitcher({projects,activeProject,loading,onSelect,onStartNew}) {
       {project.id===activeProject?.id&&<Check size={16}/>}
     </button>)}
     <div className="d-menu-sep"/>
-    {blocker?<p className="d-switcher-note">A new project can start once we send the proposal for “{blocker.business_name||"your current project"}”. Need it sooner? Send us a message.</p>:<button type="button" className="d-menu-item" onClick={()=>{onStartNew();setOpen(false);}}><Plus size={18}/>Start a new project</button>}
+    <button type="button" className="d-menu-item" onClick={()=>{onStartNew();setOpen(false);}}><Plus size={18}/>Start a new project</button>
   </div>;
   return <div className="d-switcher" ref={ref}>
     <button type="button" className="d-switcher-button" aria-haspopup="menu" aria-expanded={open} onClick={()=>setOpen(value=>!value)} title={display}>
@@ -1323,7 +1323,7 @@ function Brief({brief:selectedBrief,newProject=false,onChange}){
   useEffect(()=>{if(!user?.id||typeof window==="undefined")return;const key=`milink-welcome-${user.id}`;if(!window.sessionStorage.getItem(key)){window.sessionStorage.setItem(key,"1");dispatchEmailEvent("welcome",user.id);}},[user?.id]);
   useEffect(()=>{if(!brief?.id||brief.status!=="submitted"||typeof window==="undefined")return;const key=`milink-brief-email-${brief.id}`;if(!window.sessionStorage.getItem(key)){window.sessionStorage.setItem(key,"1");dispatchEmailEvent("brief_submitted",brief.id);}},[brief?.id,brief?.status]);
   const update=(key,value)=>{dirty.current=true;if(saving)dirtyDuringSave.current=true;setForm(f=>({...f,[key]:value}));setErrors(e=>({...e,[key]:""}))},toggle=(key,value)=>update(key,form[key].includes(value)?form[key].filter(x=>x!==value):[...form[key],value]);
-  const save=async(submit=false,silent=false)=>{if(!user)return null;const e={};if(submit){if(!form.budget_range)e.budget_range="Pick a plan, or “Not sure yet”.";if(!form.business_name.trim())e.business_name="Add your business name.";}setErrors(e);if(Object.keys(e).length){setNotice("One or two answers are missing. They are marked in red.");setStep(e.budget_range?0:1);return null}setSaving(true);const currentStatus=brief?.status||form.status||"draft";const payload={...form,site_type:form.page_structure.length<=1?"single_page":"multi_page",client_id:user.id,status:submit?"submitted":currentStatus,target_launch_date:form.target_launch_date||null};const s=getSupabaseBrowserClient(),r=brief?await s.from("project_briefs").update(payload).eq("id",brief.id).select().single():await s.from("project_briefs").insert(payload).select().single();setSaving(false);if(r.error){setNotice(`Could not save: ${r.error.message}`);return null}savedId.current=r.data.id;if(dirtyDuringSave.current){dirtyDuringSave.current=false;}else dirty.current=false;setBrief(r.data);setForm(f=>({...r.data,...f,id:r.data.id,status:r.data.status}));setSavedAt(new Date());onChange(r.data);if(submit){setSubmittedThisSession(true);try{window.localStorage.removeItem("milink-plan")}catch{}}if(!silent)setNotice(submit?"":"Saved.");return r.data};
+  const save=async(submit=false,silent=false)=>{if(!user)return null;const e={};if(submit){if(!form.budget_range)e.budget_range="Pick a plan, or “Not sure yet”.";if(!form.business_name.trim())e.business_name="Add your business name.";}setErrors(e);if(Object.keys(e).length){setNotice("One or two answers are missing. They are marked in red.");setStep(e.budget_range?0:1);return null}setSaving(true);const currentStatus=brief?.status||form.status||"draft";const payload={...form,site_type:form.page_structure.length<=1?"single_page":"multi_page",client_id:user.id,status:submit?"submitted":currentStatus,target_launch_date:form.target_launch_date||null};const s=getSupabaseBrowserClient(),r=brief?await s.from("project_briefs").update(payload).eq("id",brief.id).select().single():await s.from("project_briefs").insert(payload).select().single();setSaving(false);if(r.error){setNotice(/Finish your current project brief first/.test(r.error.message||"")?"We could not add another project just yet. Please send us a message and we will set it up.":`Could not save: ${r.error.message}`);return null}savedId.current=r.data.id;if(dirtyDuringSave.current){dirtyDuringSave.current=false;}else dirty.current=false;setBrief(r.data);setForm(f=>({...r.data,...f,id:r.data.id,status:r.data.status}));setSavedAt(new Date());onChange(r.data);if(submit){setSubmittedThisSession(true);try{window.localStorage.removeItem("milink-plan")}catch{}}if(!silent)setNotice(submit?"":"Saved.");return r.data};
   useEffect(()=>{if(!ready||!dirty.current||saving)return;const t=setTimeout(()=>save(false,true),900);return()=>clearTimeout(t)},[form,ready]);
   const goStep=next=>{setStep(next);setNotice("");topRef.current?.scrollIntoView({block:"start",behavior:"smooth"});};
   if(!ready)return <Loading label="Loading your brief…"/>;
