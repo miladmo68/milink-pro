@@ -750,7 +750,7 @@ function ProjectSwitcher({projects,activeProject,loading,onSelect,onStartNew}) {
       {project.id===activeProject?.id&&<Check size={16}/>}
     </button>)}
     <div className="d-menu-sep"/>
-    {blocker?<p className="d-switcher-note">You can start another project once we send the proposal for “{blocker.business_name||"your current project"}”.</p>:<button type="button" className="d-menu-item" onClick={()=>{onStartNew();setOpen(false);}}><Plus size={18}/>Start a new project</button>}
+    {blocker?<p className="d-switcher-note">A new project can start once we send the proposal for “{blocker.business_name||"your current project"}”. Need it sooner? Send us a message.</p>:<button type="button" className="d-menu-item" onClick={()=>{onStartNew();setOpen(false);}}><Plus size={18}/>Start a new project</button>}
   </div>;
   return <div className="d-switcher" ref={ref}>
     <button type="button" className="d-switcher-button" aria-haspopup="menu" aria-expanded={open} onClick={()=>setOpen(value=>!value)} title={display}>
@@ -785,14 +785,18 @@ function useDismiss(open,setOpen,ref){
     return()=>{document.removeEventListener("pointerdown",outside);document.removeEventListener("keydown",escape);};
   },[open,setOpen,ref]);
 }
+// Phone sheets render at the top of the dashboard (not inside the top bar), so they sit above the bottom tab bar.
 function Sheet({open,onClose,label,children}){
+  const [host,setHost]=useState(null);
+  useEffect(()=>{setHost(document.querySelector(".d-app")||document.body);},[]);
   useEffect(()=>{if(!open)return undefined;const escape=event=>{if(event.key==="Escape")onClose();};document.addEventListener("keydown",escape);const previous=document.body.style.overflow;document.body.style.overflow="hidden";return()=>{document.removeEventListener("keydown",escape);document.body.style.overflow=previous;};},[open,onClose]);
-  return <AnimatePresence>{open&&<>
+  if(!host)return null;
+  return createPortal(<AnimatePresence>{open&&<>
     <motion.div className="d-scrim" onClick={onClose} initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} transition={{duration:.18}}/>
     <motion.div className="d-sheet" role="dialog" aria-modal="true" aria-label={label} initial={{y:"100%"}} animate={{y:0}} exit={{y:"100%"}} transition={{type:"tween",duration:.24,ease:[.2,.8,.2,1]}}>
       <div className="d-sheet-grip" aria-hidden="true"/>{children}
     </motion.div>
-  </>}</AnimatePresence>;
+  </>}</AnimatePresence>,host);
 }
 
 // Phone/desktop notifications for this device. iPhone needs the workspace added to the Home Screen first.
