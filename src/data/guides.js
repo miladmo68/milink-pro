@@ -212,6 +212,172 @@ export const guides = [
       ["What file types should I send?", "Logos as SVG or a large PNG, photos as JPG or PNG at full size, and text in a document or pasted into your workspace."],
     ],
   },
+  {
+    slug: "do-i-need-a-website-if-i-have-instagram",
+    nav: "Do you need a website if you have Instagram?",
+    title: "Do you need a website if you already have Instagram?",
+    metaTitle: "Do You Need a Website If You Have Instagram? (Small Business Guide)",
+    description: "What an Instagram page does well, what it can't do, and when a small business in Toronto is ready for its own website.",
+    eyebrow: "Guide · Getting started",
+    answer: `Instagram is a good place to show your work and stay in touch with people who already follow you. A website does a different job: it lets people who have never heard of you find you on Google, see your services and prices in one place, and contact you in one tap. Most small businesses benefit from both, with Instagram sending people to the website. With Milink, a one-page website starts from ${priceOf(essential)}.`,
+    sections: [
+      {
+        title: "What Instagram does well",
+        type: "check",
+        items: [
+          "Shows your work with photos and Reels.",
+          "Keeps your name in front of people who already follow you.",
+          "Makes it easy for customers to message you.",
+        ],
+      },
+      {
+        title: "What Instagram can't do on its own",
+        type: "cards",
+        items: [
+          "People searching Google for your service in your area find websites and maps, not posts in your feed.",
+          "You don't own your page: a locked account or a change in the app can cut you off from your customers.",
+          "Services, prices, hours and answers get buried under new posts.",
+          "Some customers, especially businesses, check for a website before they trust you.",
+        ],
+      },
+      {
+        title: "Signs you're ready for a website",
+        type: "check",
+        items: [
+          "You answer the same questions in your messages every week.",
+          "Customers ask for your website, a menu, a price list or a booking link.",
+          "You want to show up when people in your area search for what you offer.",
+          "You want enquiries to arrive in one place with the details you need.",
+        ],
+      },
+      {
+        title: "How they work together",
+        type: "steps",
+        items: [
+          ["Instagram gets attention", "Your posts and Reels show your work to followers and new people."],
+          ["The link in your bio sends them on", "One link to your website, where everything is in one place."],
+          ["The website answers and converts", "Services, prices, reviews and a simple way to contact or book."],
+          ["Google brings new people", "Your website can appear when someone nearby searches for your service."],
+        ],
+      },
+    ],
+    faqs: [
+      ["Is a one-page website enough?", `For many small businesses, yes: services, a short story, photos and a contact form on one page. Milink's Essential one-page site starts from ${priceOf(essential)}.`],
+      ["Can my website show my Instagram posts?", "It can link to your Instagram and show your work. Tell us in your brief and we'll plan it."],
+      ["Will a website get me customers on its own?", "A website makes it easier for people to find and contact you, but results depend on your services, your area and how people find the site. We'll set up the basics so Google understands what you offer."],
+    ],
+  },
+  {
+    slug: "shopify-vs-woocommerce",
+    nav: "Shopify or WooCommerce?",
+    title: "Shopify or WooCommerce: which is better for a small online store?",
+    metaTitle: "Shopify vs WooCommerce for Small Businesses in Toronto",
+    description: "A plain comparison of Shopify and WooCommerce for small online stores: who looks after the site, how payments and monthly costs work, and which fits your business.",
+    eyebrow: "Guide · Comparison",
+    answer: "Shopify is usually the easier choice if you want a store that's simple to run: hosting, security and updates are handled for you, for a monthly subscription. WooCommerce runs on WordPress and gives you more control over the site and its features, but you (or someone you hire) look after hosting, updates and backups. Both can run a professional store; the better choice depends on how much you want to manage. Milink builds stores on both, with a custom quote based on your products and features.",
+    sections: [
+      {
+        title: "Shopify fits you if",
+        type: "check",
+        items: [
+          "You want to add products and manage orders without technical work.",
+          "You prefer one monthly bill that includes hosting and security.",
+          "You plan to sell mostly standard products with standard checkout.",
+        ],
+      },
+      {
+        title: "WooCommerce fits you if",
+        type: "check",
+        items: [
+          "You already have a WordPress site or want lots of content alongside the store.",
+          "You want full control over the site, the code and where it is hosted.",
+          "You have, or will pay for, someone to handle updates, backups and security.",
+        ],
+      },
+      {
+        title: "Costs to ask about either way",
+        type: "cards",
+        items: [
+          "The platform or hosting fee, monthly or yearly.",
+          "Payment processing fees on each sale.",
+          "Paid apps or plugins for features like reviews, bookings or shipping rules.",
+          "Your domain, and who renews it.",
+          "Who updates the store after launch, and what that costs.",
+        ],
+      },
+      {
+        title: "Questions to answer before you choose",
+        type: "cards",
+        items: [
+          "How many products will you start with, and how often do they change?",
+          "Do you sell in person too, and do stock levels need to match?",
+          "Do you need bookings, subscriptions, wholesale prices or multiple languages?",
+          "Who on your team will add products and handle orders?",
+        ],
+      },
+    ],
+    faqs: [
+      ["Which one does Milink recommend?", "It depends on your products and who will run the store. We recommend one in your proposal and explain why."],
+      ["Can I move from one to the other later?", "Yes, products and customers can be moved, but it is work. Choosing well at the start saves that cost."],
+      ["How much does an online store cost?", "Stores are quoted on your products, features and integrations. Send a short brief and we'll reply with a proposal and the price."],
+    ],
+  },
+  {
+    slug: "get-more-customers-from-your-website",
+    nav: "Get more customers from your website",
+    title: "How to get more customers from your small business website",
+    metaTitle: "How to Get More Customers From Your Small Business Website",
+    description: "Practical changes that help a small business website turn visitors into enquiries: a clear first screen, easy contact, proof, speed on phones, and being findable on Google.",
+    eyebrow: "Guide · Growth",
+    answer: "Small business websites often lose customers for simple reasons: visitors can't tell quickly what you do and where, contacting you takes too many steps, there is no proof you're good, or the page is slow on a phone. Fix those first. Then make sure Google understands your services and area so new people can find you.",
+    sections: [
+      {
+        title: "Fix these first",
+        type: "check",
+        items: [
+          "Say what you do and where in the first screen, in plain words: \"Family dental clinic in North York\", not a slogan.",
+          "Put one clear button near the top: call, book, or request a quote.",
+          "Make your phone number tappable on phones.",
+          "Keep the contact form short: name, phone or email, and a message.",
+          "Show proof: photos of real work, reviews you have permission to use, or the areas you serve.",
+        ],
+      },
+      {
+        title: "Make it easy on a phone",
+        type: "cards",
+        items: [
+          "Many visitors arrive on a phone, so check your site on one before anything else.",
+          "Buttons should be big enough to tap with a thumb.",
+          "Large photos should be compressed so pages load quickly.",
+          "Pop-ups that cover the page can make people leave.",
+        ],
+      },
+      {
+        title: "Help Google find you",
+        type: "cards",
+        items: [
+          "One page per main service, with the service and your area in the title.",
+          "Your business name, address or service area, and phone written the same way everywhere.",
+          "Answer the questions customers ask you, on your site.",
+          "A free Google Business Profile, kept up to date with hours and services.",
+        ],
+      },
+      {
+        title: "Measure what matters",
+        type: "steps",
+        items: [
+          ["Count enquiries", "Calls, form messages and bookings matter more than page views."],
+          ["Ask how they found you", "One question in the form or on the phone tells you what works."],
+          ["Change one thing at a time", "Then watch enquiries for a few weeks before the next change."],
+        ],
+      },
+    ],
+    faqs: [
+      ["Do I need a new website to get more customers?", "Not always. Sometimes a few targeted fixes help most. Send us your current site and we'll say whether a redesign, a rebuild or small fixes make more sense."],
+      ["How long until changes bring more enquiries?", "Fixes that make contacting you easier can help as soon as they are live. Showing up higher on Google usually takes longer and depends on your area and competition."],
+      ["Can Milink review my website?", "Yes. Send the link with a short note about what isn't working, and we'll suggest what to change first."],
+    ],
+  },
 ];
 
 export const findGuide = (slug) => guides.find((g) => g.slug === slug);
