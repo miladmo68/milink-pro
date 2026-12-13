@@ -10,7 +10,7 @@ const essential = pkg("Essential");
 const professional = pkg("Professional");
 const priceOf = (p) => `${p.startingPrice} ${p.priceCurrency}`;
 
-export const GUIDES_UPDATED = "2026-11-05";
+export const GUIDES_UPDATED = "2026-12-13";
 
 export const guides = [
   {
@@ -153,6 +153,63 @@ export const guides = [
       ["Is Wix bad for SEO?", "No platform guarantees good or bad rankings on its own. What matters most is clear content about your services and area, a fast mobile experience, correct page titles and descriptions, and your Google Business Profile. Those can be done well or badly on any platform."],
       ["Can you redesign my Wix site?", "Yes. We can rebuild it as a custom site or advise you on what to fix first. Contact us with your current website address."],
       ["Which platforms does Milink use?", "We choose based on the project. For online stores we work with Shopify and WordPress/WooCommerce; for business websites we recommend the approach that fits your content, speed and budget."],
+    ],
+  },
+  {
+    slug: "what-you-need-to-build-a-website",
+    nav: "What you need before building a website",
+    title: "What do you need before building a website?",
+    metaTitle: "What You Need Before Building a Business Website: Checklist",
+    description: "A plain checklist of what a small business should prepare before a new website is built: logo, photos, page text, domain and contact details, and what to do if something is missing.",
+    eyebrow: "Guide · Checklist",
+    answer: `You need five things: your logo, a few good photos, the text for each page, access to your domain, and the contact details you want on the site. None of them has to be perfect, and missing pieces are normal: a designer can help you write the text, pick stock photos or register a domain. Having them ready is the simplest way to launch sooner. With Milink, a one-page site starts from ${priceOf(essential)} and a site with up to five pages from ${priceOf(professional)}.`,
+    sections: [
+      {
+        title: "The five things to prepare",
+        type: "check",
+        items: [
+          "Your logo, ideally as an SVG file or a large PNG. No logo yet? Say so; it can be designed or the site can start with your business name.",
+          "10 to 15 photos of your work, your team or your place. Clear phone photos are fine.",
+          "The text for each page: what you do, who you help, your services and why customers choose you. A few lines per page is enough to start.",
+          "Where your domain is registered (for example GoDaddy or Namecheap), or a note that you don't have one yet. Never send passwords by email.",
+          "The phone number, email, address and opening hours you want people to see.",
+        ],
+      },
+      {
+        title: "Nice to have, not required",
+        type: "cards",
+        items: [
+          "Two or three websites you like, and what you like about them.",
+          "Your brand colours and fonts, if you already have them.",
+          "Customer reviews you have permission to show.",
+          "A list of the questions customers ask you most often; they make a good FAQ.",
+        ],
+      },
+      {
+        title: "If something is missing",
+        type: "cards",
+        items: [
+          "No text yet: start from your services and answers to common customer questions, then refine it together.",
+          "No photos: use a few well-chosen stock photos at first and replace them with your own later.",
+          "No domain: one can be registered for your business name before launch.",
+          "Not sure which plan: start with what you need now; pages can be added after launch.",
+        ],
+      },
+      {
+        title: "How this works with Milink",
+        type: "steps",
+        items: [
+          ["Send a short brief", "Pick a plan and add your business name in your Milink workspace. It takes about two minutes."],
+          ["Get your proposal", "We reply with what we will build, the price and the timing."],
+          ["Sign and pay", "Sign the agreement online and pay by card or Interac e-Transfer."],
+          ["Send your files", "We list exactly what we need. Attach a file or type a short answer for each item."],
+        ],
+      },
+    ],
+    faqs: [
+      ["Do I need all of this before I contact you?", "No. Send your brief with what you have. We will tell you what is missing and help with the rest."],
+      ["Can you write the text for my website?", "We can help shape it with you. Tell us in your brief and we will include it in the proposal."],
+      ["What file types should I send?", "Logos as SVG or a large PNG, photos as JPG or PNG at full size, and text in a document or pasted into your workspace."],
     ],
   },
 ];

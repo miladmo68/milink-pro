@@ -309,39 +309,43 @@ export const testimonials = [
 export const faqs = [
   {
     q: "How much does a website cost?",
-    a: `Milink's Essential one-page business website starts from ${essentialStartingPriceLabel}. It is designed for businesses that need a polished, mobile-friendly online presence with a contact form and essential on-page SEO. Multi-page, e-commerce, and custom projects are scoped separately so the final scope matches what your business needs.`,
+    a: `A one-page business website (Essential) starts from ${essentialStartingPriceLabel}. A site with up to five pages (Professional) starts from $699 CAD. Online stores and custom builds get a quote based on your products and features. Extra pages or features add to the starting price, and your proposal shows the final price before any work begins.`,
+  },
+  {
+    q: "How do I get started?",
+    a: "Send a short brief from your Milink workspace: pick a plan, add your business name, and send. It takes about two minutes. We reply with a proposal that covers what we will build, the price and the timing. You sign the agreement online, pay by card or Interac e-Transfer, and we start.",
   },
   {
     q: "How long does it take to design and build a website?",
-    a: "The timeline depends on the size and complexity of the project. A simple website can usually be completed faster than a multi-page, e-commerce, or custom build. Content readiness, integrations, revisions, and feedback can also affect timing. We provide a clear project timeline before development begins.",
+    a: "It depends on the number of pages, the features, and how quickly your text and photos are ready. A one-page site with content ready moves fastest; stores and custom builds take longer. Your proposal gives you a timeline before we start, so you know the launch date you are working toward.",
   },
   {
     q: "Do you only work with businesses in Toronto?",
-    a: "Milink is based in the Greater Toronto Area and works primarily with businesses in Toronto and the GTA. Because our process can be handled remotely, businesses outside the GTA can also contact us to discuss their project.",
+    a: "We are based in the Greater Toronto Area and most of our clients are in Toronto and the GTA. The whole process works online, so businesses outside the GTA are welcome too.",
   },
   {
     q: "What platforms do you use?",
-    a: "We choose the platform based on the project's requirements rather than forcing every business into the same solution. For e-commerce, Milink works with Shopify and WordPress/WooCommerce. For business websites, we can recommend an appropriate modern CMS or development approach based on performance, content management, and functionality needs.",
+    a: "Online stores are built on Shopify or WooCommerce. For business websites we pick the setup that suits the job: how often you will edit content, how fast the site needs to be, and what it has to do. We explain the choice in your proposal.",
   },
   {
     q: "Is SEO included with a new website?",
-    a: "Every Milink website is built with SEO-friendly foundations such as clean structure, responsive design, performance considerations, and appropriate on-page setup. More advanced SEO, technical optimization, schema, keyword strategy, and ongoing search optimization can also be provided through our SEO & Performance Optimization service.",
+    a: "Yes, every site comes with the essentials: clean page structure, page titles and descriptions, a mobile-friendly layout, and fast loading. Deeper work such as keyword research, schema markup, and ongoing optimization is available through our SEO & Performance Optimization service.",
   },
   {
     q: "Can you redesign my existing website?",
-    a: "Yes. If your current website looks outdated, loads slowly, is difficult to use, or is no longer supporting your business goals, we can review the existing site and recommend whether a redesign, rebuild, or targeted improvements make the most sense.",
+    a: "Yes. Send us the link and tell us what is not working, whether it looks dated, loads slowly, or does not bring in enquiries. We will tell you whether a redesign, a rebuild, or a few targeted fixes makes the most sense.",
   },
   {
     q: "Do you build e-commerce websites?",
-    a: "Yes. Milink builds online stores using Shopify and WooCommerce. Depending on the project, this can include product pages, checkout and payment setup, responsive store design, conversion-focused layouts, and custom functionality or integrations.",
+    a: "Yes. We build online stores on Shopify and WooCommerce, including product and collection pages, checkout and payment setup, and a shopping experience that works well on phones.",
   },
   {
     q: "Will my website work properly on mobile devices?",
-    a: "Yes. Milink websites are designed to be responsive and work across mobile, tablet, and desktop screen sizes. We also pay attention to usability, performance, navigation, and conversion paths on smaller screens.",
+    a: "Yes. Every site is designed for phones first, then tested on tablets and desktops, so menus, forms and buttons are easy to use on a small screen.",
   },
   {
     q: "Do you provide support after the website launches?",
-    a: "Yes. Milink offers website maintenance and ongoing support for businesses that need help after launch. This can include updates, backups, security monitoring, content changes, performance improvements, and other website maintenance needs.",
+    a: "Yes. We offer maintenance after launch: updates, backups, security monitoring, content changes and speed improvements. You can also message us from your Milink workspace any time.",
   },
 ];
 

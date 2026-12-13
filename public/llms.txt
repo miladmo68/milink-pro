@@ -20,6 +20,14 @@ Contact: info@milink.ca · +1 (437) 600-3139 · https://milink.ca/contact · Ins
 - Professional: from $699. Up to five custom pages (services, work, contact), calls to action, essential SEO across core pages, one refinement round.
 - E-commerce & Custom: custom quote. Shopify or WooCommerce store, checkout and payments, optional booking, integrations or multilingual support.
 - Details: https://milink.ca/pricing
+- Prices are starting prices. Extra pages, features or custom work add to them; the written proposal states the final price before work begins.
+
+## How to start a project
+
+1. Send a short brief in the Milink client workspace (https://milink.ca/portal): pick a plan, add the business name, send. About two minutes.
+2. Milink replies with a proposal: what will be built, the price and the timing.
+3. The client signs the agreement online and pays by card (Stripe) or Interac e-Transfer.
+4. The build starts; the client follows progress, sends files and approves designs in the same workspace.
 
 ## Work (live client websites)
 
@@ -39,6 +47,7 @@ Contact: info@milink.ca · +1 (437) 600-3139 · https://milink.ca/contact · Ins
 - [How much does a website cost in Toronto?](https://milink.ca/guides/website-cost-toronto)
 - [How long does it take to build a website?](https://milink.ca/guides/how-long-to-build-a-website)
 - [Wix or a custom website?](https://milink.ca/guides/wix-vs-custom-website)
+- [What do you need before building a website?](https://milink.ca/guides/what-you-need-to-build-a-website)
 
 ## Optional
 

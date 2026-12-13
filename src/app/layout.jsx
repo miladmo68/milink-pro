@@ -57,8 +57,8 @@ export const viewport = {
 export const metadata = {
   metadataBase: new URL(BASE_URL),
   title: {
-    default:
-      "MILINK — Web Design, E-Commerce, SEO, UI/UX & Branding in Toronto",
+    // Starting price and "small business websites" first; /web-design-toronto owns the exact "web design Toronto" query.
+    default: `Small Business Websites in Toronto from ${ESSENTIAL_PRICE_LABEL} | MILINK`,
     template: "%s | MILINK",
   },
   description:
@@ -84,7 +84,7 @@ export const metadata = {
     locale: "en_CA",
     url: BASE_URL,
     siteName: "MILINK",
-    title: "MILINK — Web Design, E-Commerce Solutions, SEO, UI/UX & Branding",
+    title: `Small Business Websites in Toronto from ${ESSENTIAL_PRICE_LABEL} | MILINK`,
     description:
       `One-page business websites from ${ESSENTIAL_PRICE_LABEL}, plus e-commerce, SEO, UI/UX and branding in Toronto.`,
     images: [
@@ -100,7 +100,7 @@ export const metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "MILINK — Web Design, E-Commerce Solutions, SEO, UI/UX & Branding",
+    title: `Small Business Websites in Toronto from ${ESSENTIAL_PRICE_LABEL} | MILINK`,
     description:
       `One-page business websites from ${ESSENTIAL_PRICE_LABEL}, plus e-commerce, SEO, UI/UX and branding.`,
     images: [DEFAULT_IMAGE],

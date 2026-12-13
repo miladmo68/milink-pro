@@ -546,11 +546,12 @@ export default function Hero() {
               style={{ letterSpacing: "-0.03em", fontSize: "clamp(46px, min(6.2vw, 9.4vh), 92px)", lineHeight: 0.98 }}
             >
               <span className="hero-line" aria-hidden="true">
-                <span style={{ "--d": "0.12s", color: "var(--text-primary)" }}>Build what</span>
+                <span style={{ "--d": "0.12s", color: "var(--text-primary)" }}>{"Build what "}</span>
               </span>
               <span className="hero-line" aria-hidden="true">
                 <span style={{ "--d": "0.24s" }} className="hero-word-slot">
-                  <span className="invisible">converts.</span>
+                  {/* Width placeholder drawn with CSS (data-w), so search engines read the heading once: "Build what converts." */}
+                  <span className="invisible hero-word-ghost" data-w="converts." />
                   <ScrambleWord word={SCENES[scene].word} reduced={reduced} />
                 </span>
               </span>

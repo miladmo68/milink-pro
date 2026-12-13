@@ -3210,3 +3210,5 @@ html[data-theme="dark"] .sp-work a { border-color: rgb(255 255 255 / .09); }
 .mk-footer-services { display: flex; flex-wrap: wrap; justify-content: center; gap: .3rem 1.1rem; margin: 1.1rem 0 0; padding: 0; list-style: none; }
 .mk-footer-services a { font-size: 12.5px; color: var(--text-muted); transition: color .25s ease; }
 .mk-footer-services a:hover { color: var(--text-primary); }
+/* Hero heading: invisible width placeholder as generated content, not page text (SEO reads the H1 once). */
+.hero-word-ghost::before { content: attr(data-w); }
