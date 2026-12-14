@@ -1,9 +1,9 @@
 import TestimonialsPageContent from "./TestimonialsPageContent.jsx";
 
 export const metadata = {
-  title: "Client Testimonials — MILINK Reviews",
+  title: { absolute: "Client Testimonials — MiLink" },
   description:
-    "What clients say about MILINK: web design, e-commerce, SEO, UI/UX, branding, and maintenance services in Toronto.",
+    "What clients say about MiLink: web design, e-commerce, SEO, UI/UX, branding, and maintenance services in Toronto.",
   alternates: {
     canonical: "https://milink.ca/testimonials",
   },

@@ -14,7 +14,7 @@ export const metadata = {
   title: "Web Design Toronto — Websites for GTA Businesses",
   description: DESCRIPTION,
   alternates: { canonical: URL_ },
-  openGraph: { title: "Web Design Toronto | MILINK", description: DESCRIPTION, url: URL_, images: [OG_IMAGE] },
+  openGraph: { title: "Web Design Toronto | MiLink", description: DESCRIPTION, url: URL_, images: [OG_IMAGE] },
 };
 
 const AREAS = ["Toronto", "North York", "Scarborough", "Etobicoke", "Vaughan", "Richmond Hill", "Markham", "Mississauga", "Brampton", "Oakville"];

@@ -59,8 +59,8 @@ export const metadata = {
   metadataBase: new URL(BASE_URL),
   title: {
     // Starting price and "small business websites" first; /web-design-toronto owns the exact "web design Toronto" query.
-    default: `Small Business Websites in Toronto from ${ESSENTIAL_PRICE_LABEL} | MILINK`,
-    template: "%s | MILINK",
+    default: "MiLink — Web Design, E-Commerce, SEO, UI/UX & Branding",
+    template: "%s | MiLink",
   },
   description:
     `Toronto web design agency building one-page business websites from ${ESSENTIAL_PRICE_LABEL}, plus e-commerce, SEO, UI/UX, branding, and ongoing support.`,
@@ -76,23 +76,23 @@ export const metadata = {
     "one-page website Toronto",
     "website from $399 CAD",
   ],
-  authors: [{ name: "Milink Digital Agency", url: BASE_URL }],
-  creator: "Milink Digital Agency",
-  publisher: "Milink Digital Agency",
+  authors: [{ name: "MiLink", url: BASE_URL }],
+  creator: "MiLink",
+  publisher: "MiLink",
   formatDetection: { email: false, address: false, telephone: false },
   openGraph: {
     type: "website",
     locale: "en_CA",
     url: BASE_URL,
-    siteName: "MILINK",
-    title: `Small Business Websites in Toronto from ${ESSENTIAL_PRICE_LABEL} | MILINK`,
+    siteName: "MiLink",
+    title: "MiLink — Web Design, E-Commerce, SEO, UI/UX & Branding",
     description:
       `One-page business websites from ${ESSENTIAL_PRICE_LABEL}, plus e-commerce, SEO, UI/UX and branding in Toronto.`,
     images: [{ ...OG_IMAGE, secureUrl: OG_IMAGE.url }],
   },
   twitter: {
     card: "summary_large_image",
-    title: `Small Business Websites in Toronto from ${ESSENTIAL_PRICE_LABEL} | MILINK`,
+    title: "MiLink — Web Design, E-Commerce, SEO, UI/UX & Branding",
     description:
       `One-page business websites from ${ESSENTIAL_PRICE_LABEL}, plus e-commerce, SEO, UI/UX and branding.`,
     images: [DEFAULT_IMAGE],
@@ -118,7 +118,8 @@ const jsonLd = {
     {
       "@type": "Organization",
       "@id": ORGANIZATION_ID,
-      name: "Milink Digital Agency",
+      name: "MiLink",
+      alternateName: "Milink Digital Agency",
       url: BASE_URL,
       description:
         "Web Design and Development, E-Commerce Solutions, SEO & Performance Optimization, UI/UX, Branding/Identity, and ongoing Website Maintenance & Support. Toronto.",
@@ -156,7 +157,8 @@ const jsonLd = {
       "@type": "WebSite",
       "@id": WEBSITE_ID,
       url: BASE_URL,
-      name: "MILINK — Web Design, E-Commerce, SEO & Branding",
+      name: "MiLink",
+      alternateName: ["MiLink Web Design", "milink.ca"],
       description:
         "Web Design, E-Commerce Solutions, SEO, UI/UX & Branding in Toronto.",
       publisher: { "@id": ORGANIZATION_ID },
@@ -166,7 +168,7 @@ const jsonLd = {
       "@type": "WebPage",
       "@id": `${BASE_URL}/#webpage`,
       url: BASE_URL,
-      name: "MILINK — Web Design, E-Commerce Solutions, SEO, UI/UX & Branding",
+      name: "MiLink — Web Design, E-Commerce, SEO, UI/UX & Branding",
       isPartOf: { "@id": WEBSITE_ID },
       about: { "@id": ORGANIZATION_ID },
       primaryImageOfPage: {
@@ -177,7 +179,7 @@ const jsonLd = {
     {
       "@type": "ProfessionalService",
       "@id": LOCAL_BUSINESS_ID,
-      name: "Milink Digital Agency",
+      name: "MiLink",
       image: DEFAULT_IMAGE,
       url: BASE_URL,
       telephone: BUSINESS.phone.schema,

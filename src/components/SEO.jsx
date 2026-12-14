@@ -4,10 +4,10 @@ import { Helmet } from "react-helmet-async";
 const BASE_URL = "https://milink.ca";
 
 const DEFAULT_IMAGE = `${BASE_URL}/Logo-Blue.png`;
-const BRAND = "MILINK";
+const BRAND = "MiLink";
 
 export default function SEO({
-  title = "MILINK — Web Design, E-Commerce, SEO & Branding in Toronto",
+  title = "MiLink — Web Design, E-Commerce, SEO & Branding in Toronto",
   description = "Our services include Web Design and Development, E-Commerce Solutions (Shopify, WordPress), SEO & Performance Optimization, UI/UX, Branding/Identity, and ongoing Website Maintenance & Support.",
   path = "/",
   image = DEFAULT_IMAGE,

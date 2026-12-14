@@ -5,7 +5,7 @@ import Contact from "../../sections/Contact.jsx";
 
 export default function ContactPageContent() {
   return (
-    <SectionPage title="Contact MILINK">
+    <SectionPage title="Contact MiLink">
       <Contact />
     </SectionPage>
   );

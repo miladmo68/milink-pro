@@ -17,7 +17,7 @@ export function generateMetadata({ params }) {
     title: g.metaTitle,
     description: g.description,
     alternates: { canonical: url },
-    openGraph: { title: `${g.metaTitle} | MILINK`, description: g.description, url, type: "article", images: [OG_IMAGE] },
+    openGraph: { title: `${g.metaTitle} | MiLink`, description: g.description, url, type: "article", images: [OG_IMAGE] },
   };
 }
 

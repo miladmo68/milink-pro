@@ -12,7 +12,7 @@ export const OG_IMAGE = {
   url: `${BASE_URL}/og-image-v2.jpg`,
   width: 1200,
   height: 630,
-  alt: "MILINK, web design studio in Toronto: websites, e-commerce, SEO, UI/UX and branding",
+  alt: "MiLink, web design studio in Toronto: websites, e-commerce, SEO, UI/UX and branding",
   type: "image/jpeg",
 };
 
