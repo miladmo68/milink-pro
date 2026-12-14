@@ -3,7 +3,7 @@ import PageShell from "../../../components/PageShell.jsx";
 import { SeoHero, SeoSection, SeoCards, SeoChecklist, SeoSteps, SeoFaq, SeoLinks, SeoCta } from "../../../components/seo/SeoBlocks.jsx";
 import { services } from "../../../data/content.js";
 import { serviceDetails, findServiceBySlug } from "../../../data/serviceDetails.js";
-import { BASE_URL } from "../../../config/site.js";
+import { BASE_URL, OG_IMAGE } from "../../../config/site.js";
 
 export function generateStaticParams() {
   return Object.values(serviceDetails).map((d) => ({ slug: d.slug }));
@@ -25,7 +25,7 @@ export function generateMetadata({ params }) {
     title: detail.seoTitle,
     description: detail.metaDescription,
     alternates: { canonical: url },
-    openGraph: { title: `${detail.seoTitle} | MILINK`, description: detail.metaDescription, url },
+    openGraph: { title: `${detail.seoTitle} | MILINK`, description: detail.metaDescription, url, images: [OG_IMAGE] },
   };
 }
 

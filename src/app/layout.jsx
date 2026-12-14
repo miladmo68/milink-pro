@@ -2,6 +2,7 @@ import localFont from "next/font/local";
 import "./globals.css";
 import { pricing, services } from "../data/content.js";
 import { BUSINESS } from "../config/business.js";
+import { OG_IMAGE } from "../config/site.js";
 import SiteAnalytics from "../components/SiteAnalytics";
 
 // The fonts ship with the site (src/app/fonts, the same Google Fonts files, latin subset) so a build never
@@ -33,7 +34,7 @@ const bricolage = localFont({
 });
 
 const BASE_URL = BUSINESS.url;
-const DEFAULT_IMAGE = `${BASE_URL}/og-image.jpg`;
+const DEFAULT_IMAGE = OG_IMAGE.url;
 const ORGANIZATION_ID = `${BASE_URL}/#organization`;
 const LOCAL_BUSINESS_ID = `${BASE_URL}/#localbusiness`;
 const WEBSITE_ID = `${BASE_URL}/#website`;
@@ -87,16 +88,7 @@ export const metadata = {
     title: `Small Business Websites in Toronto from ${ESSENTIAL_PRICE_LABEL} | MILINK`,
     description:
       `One-page business websites from ${ESSENTIAL_PRICE_LABEL}, plus e-commerce, SEO, UI/UX and branding in Toronto.`,
-    images: [
-      {
-        url: DEFAULT_IMAGE,
-        width: 1200,
-        height: 630,
-        alt: "MILINK — Web Design, E-Commerce, SEO & Branding in Toronto",
-        type: "image/jpeg",
-        secureUrl: DEFAULT_IMAGE,
-      },
-    ],
+    images: [{ ...OG_IMAGE, secureUrl: OG_IMAGE.url }],
   },
   twitter: {
     card: "summary_large_image",

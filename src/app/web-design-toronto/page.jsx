@@ -3,7 +3,7 @@ import PageShell from "../../components/PageShell.jsx";
 import { SeoHero, SeoSection, SeoChecklist, SeoFaq, SeoLinks, SeoCta } from "../../components/seo/SeoBlocks.jsx";
 import { work, pricing } from "../../data/content.js";
 import { serviceDetails } from "../../data/serviceDetails.js";
-import { BASE_URL } from "../../config/site.js";
+import { BASE_URL, OG_IMAGE } from "../../config/site.js";
 import { guides } from "../../data/guides.js";
 
 const URL_ = `${BASE_URL}/web-design-toronto`;
@@ -14,7 +14,7 @@ export const metadata = {
   title: "Web Design Toronto — Websites for GTA Businesses",
   description: DESCRIPTION,
   alternates: { canonical: URL_ },
-  openGraph: { title: "Web Design Toronto | MILINK", description: DESCRIPTION, url: URL_ },
+  openGraph: { title: "Web Design Toronto | MILINK", description: DESCRIPTION, url: URL_, images: [OG_IMAGE] },
 };
 
 const AREAS = ["Toronto", "North York", "Scarborough", "Etobicoke", "Vaughan", "Richmond Hill", "Markham", "Mississauga", "Brampton", "Oakville"];

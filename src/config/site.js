@@ -7,6 +7,15 @@ const CONTENT_UPDATED = "2026-11-03";
 
 export const BASE_URL = "https://milink.ca";
 
+// Link preview image (Open Graph / Twitter). Versioned filename so chat apps fetch the new one.
+export const OG_IMAGE = {
+  url: `${BASE_URL}/og-image-v2.jpg`,
+  width: 1200,
+  height: 630,
+  alt: "MILINK, web design studio in Toronto: websites, e-commerce, SEO, UI/UX and branding",
+  type: "image/jpeg",
+};
+
 /** Indexable static routes (path without trailing slash, except home = ""). */
 export const STATIC_ROUTES = [
   { path: "", changeFrequency: "weekly", priority: 1 },

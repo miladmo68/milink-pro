@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import PageShell from "../../../components/PageShell.jsx";
 import { SeoHero, SeoSection, SeoCards, SeoChecklist, SeoSteps, SeoFaq, SeoLinks, SeoCta } from "../../../components/seo/SeoBlocks.jsx";
 import { guides, findGuide, GUIDES_UPDATED } from "../../../data/guides.js";
-import { BASE_URL } from "../../../config/site.js";
+import { BASE_URL, OG_IMAGE } from "../../../config/site.js";
 
 export function generateStaticParams() {
   return guides.map((g) => ({ slug: g.slug }));
@@ -17,7 +17,7 @@ export function generateMetadata({ params }) {
     title: g.metaTitle,
     description: g.description,
     alternates: { canonical: url },
-    openGraph: { title: `${g.metaTitle} | MILINK`, description: g.description, url, type: "article" },
+    openGraph: { title: `${g.metaTitle} | MILINK`, description: g.description, url, type: "article", images: [OG_IMAGE] },
   };
 }
 
